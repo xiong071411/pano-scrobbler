@@ -116,6 +116,11 @@ object Stuff {
     const val PACKAGE_DISCORD = "com.discord"
     // 轻柠音乐（LiMusic）已自带听歌记录上报服务，用于默认排除以免重复记录
     const val PACKAGE_LIMUSIC = "com.watch.limusic"
+    const val PACKAGE_QQ_MUSIC = "com.tencent.qqmusic"
+    const val PACKAGE_NETEASE_CLOUD_MUSIC = "com.netease.cloudmusic"
+    const val PACKAGE_KUGOU_MUSIC = "com.kugou.android"
+    const val PACKAGE_KUWO_MUSIC = "cn.kuwo.player"
+    const val PACKAGE_SODA_MUSIC = "com.luna.music"
     const val CHANNEL_SHAZAM = "notification_shazam_match_v1" //"auto_shazam_v2"
     const val CHANNEL_SHAZAM2 = "notification_shazam_foreground_match_v2"
     const val AUDILE_METADATA_KEY_TRACK_TITLE = "com.mrsep.musicrecognizer.track_metadata.title"

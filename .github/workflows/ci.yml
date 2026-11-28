@@ -53,12 +53,14 @@ jobs:
         run: |
           # 上游基线 661179f7 中的 MaiTest.parseYoutubeTitles 本身存在空格差异失败，CI 精准校验业务与桌面单测套件
           ./gradlew :composeApp:jvmTest \
+            --tests "com.arn.scrobble.media.LyricsBroadcastMetadataResolverTest" \
             --tests "com.arn.scrobble.pref.AppExclusionPolicyTest" \
             --tests "com.arn.scrobble.api.musicmark.MusicMarkTest" \
             --tests "com.arn.scrobble.api.teal.TealTest" \
             --tests "com.arn.scrobble.DesktopTests" \
             --no-daemon
           ./gradlew :composeApp:testAndroidHostTest \
+            --tests "com.arn.scrobble.media.LyricsBroadcastMetadataResolverTest" \
             --tests "com.arn.scrobble.pref.AppExclusionPolicyTest" \
             --tests "com.arn.scrobble.api.musicmark.MusicMarkTest" \
             --tests "com.arn.scrobble.api.teal.TealTest" \

@@ -128,6 +128,14 @@ class NLService : NotificationListenerService() {
 
         sessListener = SessListener(coroutineScope, scrobbleQueue)
 
+        val currentActiveNotifications = try {
+            activeNotifications
+        } catch (e: Exception) {
+            Logger.w(e) { "Failed to read activeNotifications" }
+            null
+        }
+        sessListener?.seedActiveMediaNotifications(currentActiveNotifications)
+
         try {
             sessManager.addOnActiveSessionsChangedListener(
                 sessListener!!,
@@ -221,6 +229,11 @@ class NLService : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        // 先同步刷新 MediaStyle 通知缓存，供 QQ 音乐等外发歌词播放器做真实歌名锚定
+        if (sbn != null) {
+            sessListener?.onMediaStyleNotificationPosted(sbn)
+        }
+
         if (!shouldCheckNoti(sbn))
             return
 
@@ -304,6 +317,10 @@ class NLService : NotificationListenerService() {
         rankingMap: RankingMap?,
         reason: Int,
     ) { //only for >26
+        if (sbn != null) {
+            sessListener?.onMediaStyleNotificationRemoved(sbn)
+        }
+
         if (!shouldCheckNoti(sbn) ||
             !(reason == REASON_APP_CANCEL || reason == REASON_APP_CANCEL_ALL || reason == REASON_TIMEOUT || reason == REASON_ERROR)
         )

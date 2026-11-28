@@ -1,13 +1,16 @@
 package com.arn.scrobble.media
 
 import android.annotation.SuppressLint
+import android.app.Notification
 import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaController
+import android.media.session.MediaSession
 import android.media.session.MediaSessionManager.OnActiveSessionsChangedListener
 import android.media.session.PlaybackState
 import android.os.Build
 import android.os.Bundle
+import android.service.notification.StatusBarNotification
 import co.touchlab.kermit.Logger
 import com.arn.scrobble.BuildKonfig
 import com.arn.scrobble.media.PlayerActions.love
@@ -60,6 +63,16 @@ class SessListener(
     private val excludedPackages =
         mainPrefs.data.stateInWithCache(scope) { it.excludedPackages }
 
+    private data class CachedMediaNotification(
+        val sbnKey: String,
+        val packageName: String,
+        val sessionToken: MediaSession.Token?,
+        val hint: MediaNotificationHint,
+    )
+
+    private val mediaNotiLock = Any()
+    private val mediaNotiBySbnKey = LinkedHashMap<String, CachedMediaNotification>()
+
     init {
         scope.launch {
             combine(
@@ -108,6 +121,107 @@ class SessListener(
 
     fun isAppAllowListed(appId: String): Boolean {
         return appId in allowedPackages.value
+    }
+
+    /**
+     * 在监听启动时从当前活跃通知预热 MediaStyle 通知缓存，
+     * 避免先于本次监听起播的曲目（例如 QQ 音乐已在广播歌词）首轮缺少真实歌名锚点。
+     */
+    fun seedActiveMediaNotifications(notifications: Array<StatusBarNotification>?) {
+        notifications ?: return
+        synchronized(mediaNotiLock) {
+            mediaNotiBySbnKey.clear()
+            notifications.forEach { sbn ->
+                val cached = extractMediaNotification(sbn)
+                if (cached != null) {
+                    mediaNotiBySbnKey[cached.sbnKey] = cached
+                }
+            }
+        }
+    }
+
+    fun onMediaStyleNotificationPosted(sbn: StatusBarNotification) {
+        val cached = extractMediaNotification(sbn)
+        synchronized(mediaNotiLock) {
+            if (cached == null) {
+                mediaNotiBySbnKey.remove(sbn.key)
+                return
+            }
+            // 移除再写入以维持最近更新顺序，便于同包名无 Token 回退时命中最新通知
+            mediaNotiBySbnKey.remove(cached.sbnKey)
+            mediaNotiBySbnKey[cached.sbnKey] = cached
+        }
+
+        val trackersToCheck = synchronized(this) {
+            sessionTrackers.values
+                .filterIsInstance<AndroidSessionTracker>()
+                .filter { tracker ->
+                    (cached.sessionToken != null && tracker.matchesSessionToken(cached.sessionToken)) ||
+                        tracker.trackInfo.appId == cached.packageName
+                }
+        }
+
+        if (trackersToCheck.isEmpty()) return
+
+        scope.launch {
+            trackersToCheck.forEach { tracker ->
+                tracker.reevaluateMetadataIfNeeded(cached.hint)
+            }
+        }
+    }
+
+    fun onMediaStyleNotificationRemoved(sbn: StatusBarNotification) {
+        synchronized(mediaNotiLock) {
+            mediaNotiBySbnKey.remove(sbn.key)
+        }
+    }
+
+    private fun findNotificationHint(
+        packageName: String,
+        token: MediaSession.Token,
+    ): MediaNotificationHint? {
+        synchronized(mediaNotiLock) {
+            val entries = mediaNotiBySbnKey.values.toList()
+            for (i in entries.indices.reversed()) {
+                if (entries[i].sessionToken == token) {
+                    return entries[i].hint
+                }
+            }
+            for (i in entries.indices.reversed()) {
+                if (entries[i].packageName == packageName) {
+                    return entries[i].hint
+                }
+            }
+            return null
+        }
+    }
+
+    private fun extractMediaNotification(sbn: StatusBarNotification): CachedMediaNotification? {
+        val extras = sbn.notification?.extras ?: return null
+        val token = extras.getMediaSessionTokenCompat()
+        val isMediaStyle = token != null ||
+            extras.getString(Notification.EXTRA_TEMPLATE) == Notification.MediaStyle::class.java.name
+        if (!isMediaStyle) return null
+
+        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
+        if (title.isEmpty()) return null
+
+        val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
+        return CachedMediaNotification(
+            sbnKey = sbn.key,
+            packageName = sbn.packageName,
+            sessionToken = token,
+            hint = MediaNotificationHint(title = title, text = text),
+        )
+    }
+
+    private fun Bundle.getMediaSessionTokenCompat(): MediaSession.Token? {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            getParcelable(Notification.EXTRA_MEDIA_SESSION, MediaSession.Token::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            getParcelable(Notification.EXTRA_MEDIA_SESSION)
+        }
     }
 
     @Synchronized
@@ -222,6 +336,20 @@ class SessListener(
         trackInfo: PlayingTrackInfo,
     ) : SessionTracker(controller.sessionToken, trackInfo) {
 
+        // 必须在 callback.init 触发首帧 onMetadataChanged 前完成初始化
+        private val lyricMetadataResolver = LyricsBroadcastMetadataResolver()
+        private var lastRawTrackMetadata: RawTrackMetadata? = null
+
+        fun matchesSessionToken(token: MediaSession.Token): Boolean =
+            controller.sessionToken == token
+
+        fun reevaluateMetadataIfNeeded(hint: MediaNotificationHint) {
+            val raw = lastRawTrackMetadata ?: return
+            if (!lyricMetadataResolver.shouldReevaluateWithNotification(raw, hint)) return
+            val currentMetadata = controller.metadata ?: return
+            callback.onMetadataChanged(currentMetadata)
+        }
+
         override fun skip() {
             controller.transportControls.skipToNext()
 
@@ -240,6 +368,8 @@ class SessListener(
 
         override fun stop() {
             pause()
+            lyricMetadataResolver.reset()
+            lastRawTrackMetadata = null
             controller.unregisterCallback(callback)
         }
 
@@ -274,9 +404,35 @@ class SessListener(
 //            if (BuildKonfig.DEBUG)
 //                metadata.dump()
 
-                val (metadataInfo, ignoreScrobble) = transformMediaMetadata(trackInfo, metadata)
+                val (rawMetadataInfo, ignoreScrobble) = transformMediaMetadata(trackInfo, metadata)
+                val rawTrackMeta = RawTrackMetadata(
+                    appId = trackInfo.appId,
+                    title = rawMetadataInfo.title,
+                    artist = rawMetadataInfo.artist,
+                    album = rawMetadataInfo.album,
+                    duration = rawMetadataInfo.duration,
+                )
+                lastRawTrackMetadata = rawTrackMeta
 
-                metadataChanged(metadataInfo, ignoreScrobble)
+                val notificationHint = findNotificationHint(trackInfo.appId, controller.sessionToken)
+                val resolved = lyricMetadataResolver.resolve(rawTrackMeta, notificationHint)
+
+                val resolvedMetadataInfo = if (resolved.isLyricBroadcast) {
+                    if (resolved.title != trackInfo.origTitle || resolved.artist != trackInfo.origArtist) {
+                        Logger.i {
+                            "resolved lyric broadcast (${trackInfo.appId}): " +
+                                "${resolved.artist} - ${resolved.title} [rawTitle=${rawMetadataInfo.title}]"
+                        }
+                    }
+                    rawMetadataInfo.copy(
+                        title = resolved.title,
+                        artist = resolved.artist,
+                    )
+                } else {
+                    rawMetadataInfo
+                }
+
+                metadataChanged(resolvedMetadataInfo, ignoreScrobble)
             }
 
             @Synchronized
