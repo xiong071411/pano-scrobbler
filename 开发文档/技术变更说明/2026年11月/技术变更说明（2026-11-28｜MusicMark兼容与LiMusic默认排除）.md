@@ -111,7 +111,8 @@
 
 3. **本地环境与 CI 验证进度说明**：
    - 因本机当前无 JDK 25、无 Android SDK 完整环境、无 GraalVM CE 25、无 Inno Setup 且仓库根目录未配置 `local.properties`（遵守安全规范未在本机伪造密钥文件），本地仅做静态检查与 Git 校验，全部编译、单元测试与全平台安装包构建交由个人 Fork 上的 GitHub Actions 流水线实测完成。
-   - `CI` 首轮运行（Run `#46134059842`）已验证 `:composeApp:jvmTest` 下 `AppExclusionPolicyTest`（4/4）、`MusicMarkTest`（7/7）、`TealTest`（13/13）与 `DesktopTests`（1/1）全部通过；解耦 `Stuff.<clinit>` 后由后续 CI 流水线复验 `testAndroidHostTest` 与全平台构建产物。
+   - `CI` 首轮运行（Run `#46134059842`）验证了 `:composeApp:jvmTest` 下 `AppExclusionPolicyTest`（4/4）、`MusicMarkTest`（7/7）、`TealTest`（13/13）与 `DesktopTests`（1/1）通过，同时发现 `testAndroidHostTest` 因 `Stuff.<clinit>` 触发未初始化 `AndroidStuff.applicationContext` 而失败，以及上游基线 `661179f7` 自带 `MaiTest.parseYoutubeTitles` 存在既有失败。
+   - 在提交 `4da574af` 完成协议层解耦与定点测试配置后，GitHub Actions `CI`（Run `#46134835135`）与 `Build binaries`（标签 `build-musicmark-1`，Run `#46134841369`）已全部实测通过：其中前置单元测试（`AppExclusionPolicyTest`、`MusicMarkTest`、`TealTest`、`DesktopTests`，排除既有上游失败用例 `MaiTest`）在 `jvmTest` 与 `testAndroidHostTest` 均全部通过；全平台打包矩阵（`ubuntu-24.04` 产出通用 APK 及 Linux x64 包、`ubuntu-24.04-arm` 产出 Linux arm64 包、`windows-2025-vs2026` 产出 Windows `.exe` 安装包）全部构建成功。
 
 ---
 
