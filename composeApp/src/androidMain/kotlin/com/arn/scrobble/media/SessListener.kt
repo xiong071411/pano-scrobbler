@@ -142,21 +142,25 @@ class SessListener(
 
     fun onMediaStyleNotificationPosted(sbn: StatusBarNotification) {
         val cached = extractMediaNotification(sbn)
-        synchronized(mediaNotiLock) {
-            if (cached == null) {
+        if (cached == null) {
+            synchronized(mediaNotiLock) {
                 mediaNotiBySbnKey.remove(sbn.key)
-                return
             }
+            return
+        }
+
+        synchronized(mediaNotiLock) {
             // 移除再写入以维持最近更新顺序，便于同包名无 Token 回退时命中最新通知
             mediaNotiBySbnKey.remove(cached.sbnKey)
             mediaNotiBySbnKey[cached.sbnKey] = cached
         }
 
+        val cachedToken = cached.sessionToken
         val trackersToCheck = synchronized(this) {
             sessionTrackers.values
                 .filterIsInstance<AndroidSessionTracker>()
                 .filter { tracker ->
-                    (cached.sessionToken != null && tracker.matchesSessionToken(cached.sessionToken)) ||
+                    (cachedToken != null && tracker.matchesSessionToken(cachedToken)) ||
                         tracker.trackInfo.appId == cached.packageName
                 }
         }
@@ -344,10 +348,17 @@ class SessListener(
             controller.sessionToken == token
 
         fun reevaluateMetadataIfNeeded(hint: MediaNotificationHint) {
-            val raw = lastRawTrackMetadata ?: return
-            if (!lyricMetadataResolver.shouldReevaluateWithNotification(raw, hint)) return
-            val currentMetadata = controller.metadata ?: return
-            callback.onMetadataChanged(currentMetadata)
+            val currentMetadata = synchronized(callback) {
+                val raw = lastRawTrackMetadata
+                if (raw != null && lyricMetadataResolver.shouldReevaluateWithNotification(raw, hint)) {
+                    controller.metadata
+                } else {
+                    null
+                }
+            }
+            if (currentMetadata != null) {
+                callback.onMetadataChanged(currentMetadata)
+            }
         }
 
         override fun skip() {
@@ -368,8 +379,10 @@ class SessListener(
 
         override fun stop() {
             pause()
-            lyricMetadataResolver.reset()
-            lastRawTrackMetadata = null
+            synchronized(callback) {
+                lyricMetadataResolver.reset()
+                lastRawTrackMetadata = null
+            }
             controller.unregisterCallback(callback)
         }
 
