@@ -423,4 +423,14 @@
     <string name="billing_scrobble_source">记住并查看提交记录的应用，并且可直接在这些应用中搜索</string>
     <string name="billing_regex_extract">使用正则写入自定义元数据提取规则</string>
     <string name="billing_max_devices_reached" formatted="true">此代码已经在最多(%1$d)设备上使用。</string>
+    <string name="exclude_limusic">排除 LiMusic（轻柠音乐）</string>
+    <string name="exclude_limusic_desc">com.watch.limusic • 已自带听歌记录上报，排除以避免重复记录</string>
+    <string name="pref_excluded_apps">排除的应用</string>
+    <string name="pref_excluded_apps_summary">强制排除选中的应用，优先级高于“记录来源”与“为新应用自动开启记录”</string>
+    <string name="no_apps_excluded">暂无额外排除应用</string>
+    <string name="add_excluded_app_id">手动添加包名或 App ID</string>
+    <string name="excluded_app_id_hint">例如 com.watch.limusic 或 QningMusic.exe</string>
+    <string name="musicmark_source_label">来源 / 设备名称</string>
+    <string name="musicmark_source_hint">用于在 MusicMark 统计中区分设备来源，例如 pano-android</string>
+    <string name="musicmark_insecure_tls">信任自签名证书 (HTTPS)</string>
 </resources>

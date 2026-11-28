@@ -81,6 +81,7 @@ import pano_scrobbler.composeapp.generated.resources.listenbrainz
 import pano_scrobbler.composeapp.generated.resources.login_in_browser
 import pano_scrobbler.composeapp.generated.resources.pleroma
 import pano_scrobbler.composeapp.generated.resources.pref_blocked_metadata
+import pano_scrobbler.composeapp.generated.resources.pref_excluded_apps
 import pano_scrobbler.composeapp.generated.resources.pref_export
 import pano_scrobbler.composeapp.generated.resources.pref_import
 import pano_scrobbler.composeapp.generated.resources.pref_oss_credits
@@ -209,12 +210,12 @@ object PanoNavGraph {
 
             onSetTitleRes(
                 route,
-                if (route.saveType == AppListSaveType.ExtractFirstArtist)
-                    Res.string.first_artist
-                else if (route.isSingleSelect)
-                    Res.string.choose_an_app
-                else
-                    Res.string.choose_apps
+                when {
+                    route.saveType == AppListSaveType.Excluded -> Res.string.pref_excluded_apps
+                    route.saveType == AppListSaveType.ExtractFirstArtist -> Res.string.first_artist
+                    route.isSingleSelect -> Res.string.choose_an_app
+                    else -> Res.string.choose_apps
+                }
             )
 
             AppListScreen(
@@ -446,6 +447,14 @@ object PanoNavGraph {
         entry<PanoRoute.LoginTeal> { route ->
             onSetTitleString(route, accountTypeLabel(AccountType.TEALFM))
             com.arn.scrobble.onboarding.TealLoginScreen(
+                onDone = goBack,
+                modifier = Modifier.navScrollableColumn()
+            )
+        }
+
+        entry<PanoRoute.LoginMusicMark> { route ->
+            onSetTitleString(route, accountTypeLabel(AccountType.MUSICMARK))
+            com.arn.scrobble.onboarding.MusicMarkLoginScreen(
                 onDone = goBack,
                 modifier = Modifier.navScrollableColumn()
             )

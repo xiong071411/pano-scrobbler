@@ -110,6 +110,9 @@ sealed interface PanoRoute : NavKey {
     data object LoginTeal : PanoRoute
 
     @Serializable
+    data object LoginMusicMark : PanoRoute
+
+    @Serializable
     data object LoginGnufm : PanoRoute
 
     @Serializable
@@ -415,6 +418,7 @@ sealed interface PanoRoute : NavKey {
             AccountType.PLEROMA,
             AccountType.FILE,
             AccountType.TEALFM,
+            AccountType.MUSICMARK,
                 -> listOf(
                 PanoTab.ScrobblesNoSubtabs,
             )

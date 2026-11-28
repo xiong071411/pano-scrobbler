@@ -311,6 +311,7 @@ fun AppIconsPref(
     packageNames: Set<String>,
     modifier: Modifier = Modifier,
     title: String,
+    emptyText: String = stringResource(Res.string.no_apps_enabled),
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
@@ -338,7 +339,9 @@ fun AppIconsPref(
         colors = ListItemDefaults.myCheckableItemColors(),
         supportingContent = {
             if (packageNames.isEmpty()) {
-                Text(stringResource(Res.string.no_apps_enabled))
+                Text(emptyText)
+            } else if (appItems.isEmpty()) {
+                Text(packageNames.joinToString())
             } else {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),

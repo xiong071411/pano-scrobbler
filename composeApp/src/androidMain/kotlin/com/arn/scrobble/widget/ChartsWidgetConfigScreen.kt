@@ -85,6 +85,7 @@ fun ChartsWidgetConfigScreen(
                 it.type in arrayOf(
                     AccountType.PLEROMA,
                     AccountType.TEALFM,
+                    AccountType.MUSICMARK,
                     AccountType.FILE,
                 )
             }

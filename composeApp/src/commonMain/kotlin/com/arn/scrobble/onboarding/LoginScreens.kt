@@ -2,17 +2,23 @@ package com.arn.scrobble.onboarding
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -24,6 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.arn.scrobble.api.AccountType
 import com.arn.scrobble.api.UserAccountTemp
+import com.arn.scrobble.api.musicmark.MusicMarkAuthConfig
 import com.arn.scrobble.icons.Icons
 import com.arn.scrobble.icons.OpenInBrowser
 import com.arn.scrobble.navigation.PanoRoute
@@ -44,6 +51,9 @@ import pano_scrobbler.composeapp.generated.resources.atproto_login_help
 import pano_scrobbler.composeapp.generated.resources.for_example
 import pano_scrobbler.composeapp.generated.resources.listenbrainz_info
 import pano_scrobbler.composeapp.generated.resources.musicbrainz_lookup_help
+import pano_scrobbler.composeapp.generated.resources.musicmark_insecure_tls
+import pano_scrobbler.composeapp.generated.resources.musicmark_source_hint
+import pano_scrobbler.composeapp.generated.resources.musicmark_source_label
 import pano_scrobbler.composeapp.generated.resources.password
 import pano_scrobbler.composeapp.generated.resources.pref_token_label
 import pano_scrobbler.composeapp.generated.resources.server_url
@@ -326,6 +336,118 @@ fun TealLoginScreen(
         VerifyButton(
             onDone = { appPassword.edit { replace(0, length, "") }; onDone() },
             doStuff = doLogin,
+            result = result,
+        )
+    }
+}
+
+/** MusicMark 登录页面：支持服务器地址、用户名/密码 Basic 认证、设备来源标识与自签名证书开关。 */
+@Composable
+fun MusicMarkLoginScreen(
+    onDone: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: LoginViewModel = viewModel { LoginViewModel() },
+) {
+    val apiRoot = rememberTextFieldState("https://")
+    val username = rememberTextFieldState()
+    val password = rememberTextFieldState()
+    val defaultSource = remember { MusicMarkAuthConfig.defaultSource() }
+    val source = rememberTextFieldState(defaultSource)
+    var tlsTrustAll by remember { mutableStateOf(false) }
+    val result by viewModel.result.collectAsStateWithLifecycle(null)
+
+    val doLogin: (Boolean) -> Unit = { trustAllOverride ->
+        viewModel.musicMarkLogin(
+            apiRoot = apiRoot.text.toString(),
+            username = username.text.toString(),
+            password = password.text.toString(),
+            source = source.text.toString(),
+            tlsTrustAll = trustAllOverride,
+        )
+    }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = modifier.testTagsAsResId()
+    ) {
+        PanoOutlinedTextField(
+            apiRoot,
+            modifier = Modifier.fillMaxWidth().testTag("musicmark_url"),
+            singleLine = true,
+            label = { Text(stringResource(Res.string.server_url)) },
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Uri,
+                capitalization = KeyboardCapitalization.None,
+                imeAction = ImeAction.Next,
+            )
+        )
+
+        PanoOutlinedTextField(
+            username,
+            modifier = Modifier.fillMaxWidth().testTag("musicmark_username"),
+            singleLine = true,
+            label = { Text(stringResource(Res.string.username)) },
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Text,
+                capitalization = KeyboardCapitalization.None,
+                imeAction = ImeAction.Next,
+            )
+        )
+
+        PanoOutlinedSecureTextField(
+            password,
+            modifier = Modifier.fillMaxWidth().testTag("musicmark_password"),
+            label = { Text(stringResource(Res.string.password)) },
+        )
+
+        PanoOutlinedTextField(
+            source,
+            modifier = Modifier.fillMaxWidth().testTag("musicmark_source"),
+            singleLine = true,
+            label = { Text(stringResource(Res.string.musicmark_source_label)) },
+            supportingText = { Text(stringResource(Res.string.musicmark_source_hint)) },
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Text,
+                capitalization = KeyboardCapitalization.None,
+                imeAction = ImeAction.Done,
+            ),
+            onKeyboardAction = { performDefaultAction ->
+                doLogin(tlsTrustAll)
+                performDefaultAction()
+            }
+        )
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier
+                .fillMaxWidth()
+                .toggleable(
+                    value = tlsTrustAll,
+                    role = Role.Switch,
+                    onValueChange = { tlsTrustAll = it },
+                )
+        ) {
+            Text(
+                text = stringResource(Res.string.musicmark_insecure_tls),
+                modifier = Modifier.weight(1f),
+            )
+            Switch(
+                checked = tlsTrustAll,
+                onCheckedChange = null,
+            )
+        }
+
+        VerifyButton(
+            onDone = {
+                password.edit { replace(0, length, "") }
+                onDone()
+            },
+            doStuff = { doLogin(tlsTrustAll) },
+            onTrustAll = {
+                tlsTrustAll = true
+                doLogin(true)
+            },
             result = result,
         )
     }

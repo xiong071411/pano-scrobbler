@@ -16,7 +16,8 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class AppListVM(
     preSelectedPackages: Set<String>,
-    packageListOverride: Set<String>?
+    packageListOverride: Set<String>?,
+    private val includeMissingPreSelected: Boolean = false,
 ) : ViewModel() {
     private val _appList = MutableStateFlow(AppList())
     val appList = _appList.asStateFlow()
@@ -76,7 +77,27 @@ class AppListVM(
         viewModelScope.launch {
             load(
                 packagesOverride = packageListOverride,
-                onSetAppList = { _appList.value = it },
+                onSetAppList = { loaded ->
+                    if (!includeMissingPreSelected) {
+                        _appList.value = loaded
+                    } else {
+                        val existingIds = (loaded.musicPlayers + loaded.otherApps)
+                            .map { it.appId }
+                            .toSet()
+                        val missingItems = _selectedPackages.value
+                            .filter { it !in existingIds }
+                            .sorted()
+                            .map { appId ->
+                                AppItem(
+                                    appId = appId,
+                                    label = PlatformStuff.loadApplicationLabel(appId).ifEmpty { appId }
+                                )
+                            }
+                        _appList.value = loaded.copy(
+                            otherApps = missingItems + loaded.otherApps
+                        )
+                    }
+                },
                 onSetHostnames = { _hostnames.value = it },
                 onSetBlockedHostnames = { _blockedHostnames.value = it },
                 onSetHasLoaded = { _hasLoaded.value = true },
@@ -94,6 +115,27 @@ class AppListVM(
         } else {
             _selectedPackages.value - packageName
         }
+    }
+
+    /**
+     * 手动添加一个包名或桌面端 AppId 并立即标记为已选中。
+     */
+    fun addManualAppId(rawAppId: String): Boolean {
+        val appId = AppExclusionPolicy.normalizePackageIdInput(rawAppId) ?: return false
+        _selectedPackages.value += appId
+
+        val current = _appList.value
+        val alreadyExists = (current.musicPlayers + current.otherApps).any { it.appId == appId }
+        if (!alreadyExists) {
+            val newItem = AppItem(
+                appId = appId,
+                label = PlatformStuff.loadApplicationLabel(appId).ifEmpty { appId }
+            )
+            _appList.value = current.copy(
+                otherApps = listOf(newItem) + current.otherApps
+            )
+        }
+        return true
     }
 
     fun setSingleSelectionHostname(hostname: String) {

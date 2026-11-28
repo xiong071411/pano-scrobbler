@@ -3,6 +3,7 @@ package com.arn.scrobble.media
 import co.touchlab.kermit.Logger
 import com.arn.scrobble.PanoNativeComponents
 import com.arn.scrobble.discordrpc.DiscordRpc
+import com.arn.scrobble.pref.AppExclusionPolicy
 import com.arn.scrobble.utils.DesktopStuff
 import com.arn.scrobble.utils.PanoNotifications
 import com.arn.scrobble.utils.PlatformStuff
@@ -34,15 +35,27 @@ class DesktopMediaListener(
     private val seenHostnames =
         PlatformStuff.mainPrefs.data.stateInWithCache(scope) { it.seenHostnames }
 
+    private val excludeLiMusic =
+        PlatformStuff.mainPrefs.data.stateInWithCache(scope) { it.excludeLiMusic }
+
+    private val excludedPackages =
+        PlatformStuff.mainPrefs.data.stateInWithCache(scope) { it.excludedPackages }
+
     fun start() {
         scope.launch {
             delay(1.seconds)
 
-            combine(scrobblerEnabled, allowedPackages) { scrobblerEnabled, allowedPackages ->
+            combine(
+                scrobblerEnabled,
+                allowedPackages,
+                excludeLiMusic,
+                excludedPackages,
+            ) { scrobblerEnabled, allowedPackages, excludeLi, excluded ->
                 if (!scrobblerEnabled) {
-                    hashSetOf()
-                } else
-                    allowedPackages.toHashSet()
+                    Triple(emptySet<String>(), false, emptySet<String>())
+                } else {
+                    Triple(allowedPackages.toHashSet(), excludeLi, excluded.toHashSet())
+                }
             }
                 .distinctUntilChanged()
                 .drop(1) // drop initial value
@@ -56,9 +69,16 @@ class DesktopMediaListener(
     }
 
     override fun shouldScrobble(rawAppId: String): Boolean {
-        val should = scrobblerEnabled.value &&
-                (DesktopStuff.normalizeAppId(rawAppId) in allowedPackages.value)
-        return should
+        val normalized = DesktopStuff.normalizeAppId(rawAppId)
+        return AppExclusionPolicy.shouldScrobbleApp(
+            scrobblerEnabled = scrobblerEnabled.value,
+            rawAppId = rawAppId,
+            normalizedAppId = normalized,
+            excludeLiMusic = excludeLiMusic.value,
+            excludedPackages = excludedPackages.value,
+            allowedPackages = allowedPackages.value,
+            autoDetectAllowed = false,
+        )
     }
 
 
@@ -77,7 +97,16 @@ class DesktopMediaListener(
                 PlatformStuff.mainPrefs.updateData { it.copy(seenApps = it.seenApps + unseenAppItems) }
 
                 unseenAppItems.forEach { (appId, friendlyLabel) ->
-                    PanoNotifications.notifyAppDetected(appId, friendlyLabel)
+                    // 被排除应用仅记入 seenApps 便于在管理界面可见，不触发新播放器检测通知
+                    if (!AppExclusionPolicy.isAppExcluded(
+                            rawAppId = appId,
+                            excludeLiMusic = excludeLiMusic.value,
+                            excludedPackages = excludedPackages.value,
+                            normalizedAppId = appId,
+                        )
+                    ) {
+                        PanoNotifications.notifyAppDetected(appId, friendlyLabel)
+                    }
                 }
             }
         }

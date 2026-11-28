@@ -2,6 +2,7 @@ package com.arn.scrobble.pref
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -9,7 +10,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -18,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,13 +33,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.result.ResultEffect
 import com.arn.scrobble.edits.RegexPreset
 import com.arn.scrobble.edits.RegexPresets
+import com.arn.scrobble.icons.Add
 import com.arn.scrobble.icons.Apps
+import com.arn.scrobble.icons.Block
 import com.arn.scrobble.icons.Delete
 import com.arn.scrobble.icons.Icons
 import com.arn.scrobble.icons.Info
@@ -42,11 +53,14 @@ import com.arn.scrobble.icons.Public
 import com.arn.scrobble.icons.Settings
 import com.arn.scrobble.navigation.FabClickedResult
 import com.arn.scrobble.navigation.PanoRoute
+import com.arn.scrobble.themes.LocalThemeAttributes
 import com.arn.scrobble.ui.AppIcon
+import com.arn.scrobble.ui.ApplyWindowBlur
 import com.arn.scrobble.ui.ButtonWithIcon
 import com.arn.scrobble.ui.ExpandableHeaderItem
 import com.arn.scrobble.ui.LabeledCheckbox
 import com.arn.scrobble.ui.PanoLazyColumn
+import com.arn.scrobble.ui.PanoOutlinedTextField
 import com.arn.scrobble.ui.SearchEffect
 import com.arn.scrobble.ui.SimpleHeaderItem
 import com.arn.scrobble.ui.backgroundForShimmer
@@ -61,15 +75,20 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
 import pano_scrobbler.composeapp.generated.resources.Res
+import pano_scrobbler.composeapp.generated.resources.add
+import pano_scrobbler.composeapp.generated.resources.add_excluded_app_id
 import pano_scrobbler.composeapp.generated.resources.ambient_apps
 import pano_scrobbler.composeapp.generated.resources.artist_splitting_exceptions
+import pano_scrobbler.composeapp.generated.resources.cancel
 import pano_scrobbler.composeapp.generated.resources.empty_apps_list
+import pano_scrobbler.composeapp.generated.resources.excluded_app_id_hint
 import pano_scrobbler.composeapp.generated.resources.first_artist
 import pano_scrobbler.composeapp.generated.resources.forget_checked_websites
 import pano_scrobbler.composeapp.generated.resources.forget_unchecked_apps
 import pano_scrobbler.composeapp.generated.resources.music_players
 import pano_scrobbler.composeapp.generated.resources.needs_plugin
 import pano_scrobbler.composeapp.generated.resources.other_apps
+import pano_scrobbler.composeapp.generated.resources.pref_excluded_apps_summary
 import pano_scrobbler.composeapp.generated.resources.supports_ambient_apps
 import pano_scrobbler.composeapp.generated.resources.supports_ambient_apps_desc
 import pano_scrobbler.composeapp.generated.resources.websites
@@ -87,7 +106,13 @@ fun AppListScreen(
     onNavigate: (PanoRoute) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: AppListVM = viewModel { AppListVM(preSelectedPackages, packagesOverride) },
+    viewModel: AppListVM = viewModel {
+        AppListVM(
+            preSelectedPackages = preSelectedPackages,
+            packageListOverride = packagesOverride,
+            includeMissingPreSelected = saveType == AppListSaveType.Excluded,
+        )
+    },
 ) {
     val appList by viewModel.appList.collectAsStateWithLifecycle()
     val appListFiltered by viewModel.appListFiltered.collectAsStateWithLifecycle()
@@ -99,6 +124,8 @@ fun AppListScreen(
     var pluginsNeededExpanded by rememberSaveable { mutableStateOf(false) }
     var websitesExpanded by rememberSaveable { mutableStateOf(false) }
     var useFirstArtistChecked by rememberSaveable { mutableStateOf(firstRun) }
+    var showAddExcludedDialog by rememberSaveable { mutableStateOf(false) }
+    val manualAppIdState = rememberTextFieldState()
 
     val hostnamesFiltered by if (saveType == AppListSaveType.Scrobbling) {
         viewModel.hostnamesFiltered.collectAsStateWithLifecycle()
@@ -175,6 +202,17 @@ fun AppListScreen(
                     }
                 }
 
+                AppListSaveType.Excluded -> {
+                    Stuff.appScope.launch {
+                        PlatformStuff.mainPrefs.updateData { pref ->
+                            pref.copy(
+                                excludedPackages = pref.excludedPackages +
+                                        checkedAppIdsSet - uncheckedAppIdsSet,
+                            )
+                        }
+                    }
+                }
+
                 is AppListSaveType.RegexPresetApps -> {
                     Stuff.appScope.launch {
                         PlatformStuff.mainPrefs.updateData { pref ->
@@ -220,7 +258,8 @@ fun AppListScreen(
             ) { idx, appItem ->
 
                 val showAppId =
-                    (PlatformStuff.isDesktop && appItem.friendlyLabel != appItem.appId) ||
+                    (saveType == AppListSaveType.Excluded && appItem.friendlyLabel != appItem.appId) ||
+                            (PlatformStuff.isDesktop && appItem.friendlyLabel != appItem.appId) ||
                             items.getOrNull(idx - 1)?.friendlyLabel.equals(
                                 appItem.friendlyLabel,
                                 ignoreCase = true
@@ -265,6 +304,45 @@ fun AppListScreen(
                         .animateItem(),
                     forShimmer = true,
                 )
+            }
+        }
+
+        if (saveType == AppListSaveType.Excluded) {
+            item("header_excluded_notice") {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    ListItem(
+                        leadingContent = {
+                            Icon(
+                                imageVector = Icons.Block,
+                                contentDescription = null,
+                            )
+                        },
+                        colors = ListItemDefaults.myTransparentCheckableItemColors(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.pref_excluded_apps_summary),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        ButtonWithIcon(
+                            onClick = {
+                                manualAppIdState.clearText()
+                                showAddExcludedDialog = true
+                            },
+                            text = stringResource(Res.string.add_excluded_app_id),
+                            icon = Icons.Add,
+                        )
+                    }
+                }
             }
         }
 
@@ -504,6 +582,59 @@ fun AppListScreen(
             }
         }
     }
+
+    if (showAddExcludedDialog) {
+        val submitManualId = {
+            if (viewModel.addManualAppId(manualAppIdState.text.toString())) {
+                manualAppIdState.clearText()
+                showAddExcludedDialog = false
+            }
+        }
+
+        AlertDialog(
+            onDismissRequest = { showAddExcludedDialog = false },
+            title = { Text(stringResource(Res.string.add_excluded_app_id)) },
+            text = {
+                if (LocalThemeAttributes.current.blurSubWindow) {
+                    ApplyWindowBlur(
+                        behind = Stuff.BLUR_BACKDROP_RADIUS_DP,
+                        bg = Stuff.BLUR_FROSTED_RADIUS_DP
+                    )
+                }
+
+                PanoOutlinedTextField(
+                    state = manualAppIdState,
+                    singleLine = true,
+                    placeholder = { Text(stringResource(Res.string.excluded_app_id_hint)) },
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.None,
+                        imeAction = ImeAction.Done
+                    ),
+                    onKeyboardAction = { performDefaultAction ->
+                        submitManualId()
+                        performDefaultAction()
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    shapes = ButtonDefaults.shapes(),
+                    onClick = submitManualId
+                ) {
+                    Text(stringResource(Res.string.add))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    shapes = ButtonDefaults.shapes(),
+                    onClick = { showAddExcludedDialog = false }
+                ) {
+                    Text(stringResource(Res.string.cancel))
+                }
+            }
+        )
+    }
 }
 
 @Composable
@@ -571,6 +702,9 @@ sealed interface AppListSaveType {
 
     @Serializable
     class RegexPresetApps(val preset: RegexPreset) : AppListSaveType
+
+    @Serializable
+    object Excluded : AppListSaveType
 
     @Serializable
     object Callback : AppListSaveType

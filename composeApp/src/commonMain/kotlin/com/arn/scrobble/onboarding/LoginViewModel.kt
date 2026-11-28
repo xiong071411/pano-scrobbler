@@ -13,6 +13,7 @@ import com.arn.scrobble.api.lastfm.ApiException
 import com.arn.scrobble.api.lastfm.GnuFm
 import com.arn.scrobble.api.lastfm.LastFm
 import com.arn.scrobble.api.listenbrainz.ListenBrainz
+import com.arn.scrobble.api.musicmark.MusicMark
 import com.arn.scrobble.api.pleroma.Pleroma
 import com.arn.scrobble.api.pleroma.PleromaOauthClientCreds
 import com.arn.scrobble.utils.PlatformFile
@@ -42,6 +43,7 @@ class LoginViewModel : ViewModel() {
     val tokenResult = _tokenResult.asStateFlow()
 
     private var tealLoginJob: kotlinx.coroutines.Job? = null
+    private var musicMarkLoginJob: kotlinx.coroutines.Job? = null
 
     fun tealLogin(identifier: String, appPassword: String) {
         if (tealLoginJob?.isActive == true) return
@@ -50,6 +52,34 @@ class LoginViewModel : ViewModel() {
                 Result.failure(IllegalArgumentException(getString(Res.string.required_fields_empty)))
             } else {
                 com.arn.scrobble.api.teal.Teal.login(identifier.trim(), appPassword.trim())
+            }
+            _result.emit(result)
+        }
+    }
+
+    /** 校验并登录唯一的 MusicMark 账户。 */
+    fun musicMarkLogin(
+        apiRoot: String,
+        username: String,
+        password: String,
+        source: String,
+        tlsTrustAll: Boolean = false,
+    ) {
+        if (musicMarkLoginJob?.isActive == true) return
+        musicMarkLoginJob = viewModelScope.launch {
+            val trimmedUrl = apiRoot.trim()
+            val result = if (trimmedUrl.isEmpty() || username.isBlank() || password.isEmpty()) {
+                Result.failure(IllegalArgumentException(getString(Res.string.required_fields_empty)))
+            } else if (!Stuff.isValidUrl(trimmedUrl)) {
+                Result.failure(IllegalArgumentException(getString(Res.string.failed_encode_url)))
+            } else {
+                MusicMark.login(
+                    apiRoot = trimmedUrl,
+                    username = username,
+                    password = password,
+                    source = source,
+                    tlsTrustAll = tlsTrustAll,
+                ).map { }
             }
             _result.emit(result)
         }

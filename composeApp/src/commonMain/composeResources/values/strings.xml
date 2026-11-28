@@ -451,5 +451,15 @@ Your purchases are managed by Google Play. They are linked with a Google Play ac
     <string name="billing_scrobble_source">Remember and see apps you scrobbled from and search directly in them</string>
     <string name="billing_regex_extract">Write custom metadata extraction rules using regex</string>
     <string name="billing_max_devices_reached" formatted="true">This code has already been used on maximum (%1$d) devices.</string>
+    <string name="exclude_limusic">Exclude LiMusic</string>
+    <string name="exclude_limusic_desc">com.watch.limusic • Built-in listen reporting enabled; exclude to avoid duplicate scrobbles</string>
+    <string name="pref_excluded_apps">Excluded apps</string>
+    <string name="pref_excluded_apps_summary">Force-exclude apps with higher priority than allowed apps and auto-detect</string>
+    <string name="no_apps_excluded">No extra excluded apps</string>
+    <string name="add_excluded_app_id">Add package or App ID</string>
+    <string name="excluded_app_id_hint">e.g. com.watch.limusic or QningMusic.exe</string>
+    <string name="musicmark_source_label">Source / Device name</string>
+    <string name="musicmark_source_hint">Identifies this device in MusicMark stats, e.g. pano-android</string>
+    <string name="musicmark_insecure_tls">Trust self-signed certificates (HTTPS)</string>
 
 </resources>

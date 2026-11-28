@@ -135,7 +135,8 @@ fun ScrobblesScreen(
     var timeJumpMenuShown by rememberSaveable { mutableStateOf(false) }
     val pendingScrobblesHeader =
         stringResource(Res.string.pending_scrobbles) + ": " + pendingScrobblesCount
-    val canLove = accountType !in arrayOf(AccountType.PLEROMA, AccountType.TEALFM)
+    val canLove =
+        accountType !in arrayOf(AccountType.PLEROMA, AccountType.TEALFM, AccountType.MUSICMARK)
 
     val scope = rememberCoroutineScope()
 
@@ -146,7 +147,8 @@ fun ScrobblesScreen(
                     accountType !in arrayOf(
                 AccountType.FILE,
                 AccountType.PLEROMA,
-                AccountType.TEALFM
+                AccountType.TEALFM,
+                AccountType.MUSICMARK,
             )
         )
     }

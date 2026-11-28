@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    paths-ignore:
+      - '开发文档/**'
+      - '*.md'
+  pull_request:
+    paths-ignore:
+      - '开发文档/**'
+      - '*.md'
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit-tests:
+    name: Compose Multiplatform Unit Tests
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Fix permissions
+        shell: bash
+        run: chmod +x ./gradlew
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Set up local.properties
+        shell: bash
+        env:
+          LOCAL_PROPERTIES: ${{ secrets.LOCAL_PROPERTIES }}
+        run: |
+          if [ -n "${LOCAL_PROPERTIES:-}" ]; then
+            printf '%s\n' "$LOCAL_PROPERTIES" > local.properties
+          else
+            printf '%s\n' \
+              'lastfm.key=ci_dummy_lastfm_key' \
+              'lastfm.secret=ci_dummy_lastfm_secret' \
+              'spotify.refreshToken=ci_dummy_spotify_refresh_token' \
+              > local.properties
+          fi
+
+      - name: Run unit tests (JVM & Android host)
+        shell: bash
+        run: ./gradlew :composeApp:jvmTest :composeApp:testAndroidHostTest --no-daemon
+
+      - name: Upload test reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: unit-test-reports
+          path: composeApp/build/reports/tests
+          if-no-files-found: ignore

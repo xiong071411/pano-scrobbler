@@ -178,10 +178,12 @@ object Requesters {
     private val _baseKtorClient = createBaseKtorClient(false)
     val baseKtorClient by _baseKtorClient
 
+    private val _baseKtorTrustAllClient = createBaseKtorClient(true)
+    val baseKtorTrustAllClient by _baseKtorTrustAllClient
+
     private fun createGenericKtorClient(trustAll: Boolean) = invalidatableLazy {
         val baseClient = if (trustAll) {
-            val c by createBaseKtorClient(true)
-            c
+            baseKtorTrustAllClient
         } else
             baseKtorClient
 
@@ -231,6 +233,7 @@ object Requesters {
 
     private fun invalidateAll() {
         _baseKtorClient.invalidate()
+        _baseKtorTrustAllClient.invalidate()
         _genericKtorClient.invalidate()
         _genericKtorTrustAllClient.invalidate()
         spotifyRequester.invalidateClient()

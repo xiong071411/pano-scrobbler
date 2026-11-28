@@ -12,6 +12,7 @@ import co.touchlab.kermit.Logger
 import com.arn.scrobble.BuildKonfig
 import com.arn.scrobble.media.PlayerActions.love
 import com.arn.scrobble.media.PlayerActions.unlove
+import com.arn.scrobble.pref.AppExclusionPolicy
 import com.arn.scrobble.utils.AndroidStuff
 import com.arn.scrobble.utils.AndroidStuff.dump
 import com.arn.scrobble.utils.AndroidStuff.toast
@@ -53,15 +54,31 @@ class SessListener(
     private val blockedPackages =
         mainPrefs.data.stateInWithCache(scope) { it.blockedPackages }
 
+    private val excludeLiMusic =
+        mainPrefs.data.stateInWithCache(scope) { it.excludeLiMusic }
+
+    private val excludedPackages =
+        mainPrefs.data.stateInWithCache(scope) { it.excludedPackages }
+
     init {
         scope.launch {
             combine(
-                scrobblerEnabled, // also done in NLService
-                allowedPackages,
-                blockedPackages,
-                autoDetectApps,
-            ) { scrobblerEnabled, allowed, blocked, autoDetect ->
-                Objects.hash(scrobblerEnabled, allowed, blocked, autoDetect)
+                combine(
+                    scrobblerEnabled, // also done in NLService
+                    allowedPackages,
+                    blockedPackages,
+                    autoDetectApps,
+                ) { scrobblerEnabled, allowed, blocked, autoDetect ->
+                    Objects.hash(scrobblerEnabled, allowed, blocked, autoDetect)
+                },
+                combine(
+                    excludeLiMusic,
+                    excludedPackages,
+                ) { excludeLi, excluded ->
+                    Objects.hash(excludeLi, excluded)
+                }
+            ) { baseHash, exclusionHash ->
+                Objects.hash(baseHash, exclusionHash)
             }
                 .distinctUntilChanged()
                 .collect {
@@ -77,10 +94,16 @@ class SessListener(
     }
 
     override fun shouldScrobble(rawAppId: String): Boolean {
-        val should = scrobblerEnabled.value &&
-                (rawAppId in allowedPackages.value ||
-                        (autoDetectApps.value && rawAppId !in blockedPackages.value && autoDetectAppsNotiEnbled))
-        return should
+        return AppExclusionPolicy.shouldScrobbleApp(
+            scrobblerEnabled = scrobblerEnabled.value,
+            rawAppId = rawAppId,
+            excludeLiMusic = excludeLiMusic.value,
+            excludedPackages = excludedPackages.value,
+            allowedPackages = allowedPackages.value,
+            autoDetectAllowed = autoDetectApps.value &&
+                    rawAppId !in blockedPackages.value &&
+                    autoDetectAppsNotiEnbled,
+        )
     }
 
     fun isAppAllowListed(appId: String): Boolean {

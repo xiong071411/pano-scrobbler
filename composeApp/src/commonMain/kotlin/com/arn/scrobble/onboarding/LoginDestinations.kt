@@ -56,5 +56,6 @@ object LoginDestinations {
         AccountType.PLEROMA -> PanoRoute.LoginPleroma
         AccountType.FILE -> PanoRoute.LoginFile
         AccountType.TEALFM -> PanoRoute.LoginTeal
+        AccountType.MUSICMARK -> PanoRoute.LoginMusicMark
     }
 }

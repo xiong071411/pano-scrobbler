@@ -164,6 +164,7 @@ enum class AccountType(val id: Int) {
 
     //    MALOJA(5),
     TEALFM(10),
+    MUSICMARK(11),
     PLEROMA(6),
     FILE(7);
 
@@ -257,6 +258,7 @@ object Scrobblables {
 
             AccountType.FILE -> FileScrobblable(userAccount)
             AccountType.TEALFM -> com.arn.scrobble.api.teal.Teal(userAccount)
+            AccountType.MUSICMARK -> com.arn.scrobble.api.musicmark.MusicMark(userAccount)
         }
     }
 }

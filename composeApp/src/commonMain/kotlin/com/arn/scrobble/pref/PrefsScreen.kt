@@ -101,11 +101,14 @@ import pano_scrobbler.composeapp.generated.resources.demo_mode
 import pano_scrobbler.composeapp.generated.resources.desktop
 import pano_scrobbler.composeapp.generated.resources.disable
 import pano_scrobbler.composeapp.generated.resources.discord_rich_presence
+import pano_scrobbler.composeapp.generated.resources.exclude_limusic
+import pano_scrobbler.composeapp.generated.resources.exclude_limusic_desc
 import pano_scrobbler.composeapp.generated.resources.external_metadata
 import pano_scrobbler.composeapp.generated.resources.first_artist
 import pano_scrobbler.composeapp.generated.resources.grant_notification_access
 import pano_scrobbler.composeapp.generated.resources.lastfm
 import pano_scrobbler.composeapp.generated.resources.min_track_duration
+import pano_scrobbler.composeapp.generated.resources.no_apps_excluded
 import pano_scrobbler.composeapp.generated.resources.notification_channel_blocked
 import pano_scrobbler.composeapp.generated.resources.num_hours
 import pano_scrobbler.composeapp.generated.resources.pause_for
@@ -117,6 +120,8 @@ import pano_scrobbler.composeapp.generated.resources.pref_delay
 import pano_scrobbler.composeapp.generated.resources.pref_delay_mins
 import pano_scrobbler.composeapp.generated.resources.pref_delay_per
 import pano_scrobbler.composeapp.generated.resources.pref_enabled_apps_summary
+import pano_scrobbler.composeapp.generated.resources.pref_excluded_apps
+import pano_scrobbler.composeapp.generated.resources.pref_excluded_apps_summary
 import pano_scrobbler.composeapp.generated.resources.pref_export
 import pano_scrobbler.composeapp.generated.resources.pref_export_desc
 import pano_scrobbler.composeapp.generated.resources.pref_fetch_missing_album
@@ -177,6 +182,8 @@ fun PrefsScreen(
     val scrobblerEnabled by mainPrefs.data.collectAsStateWithInitialValue { it.scrobblerEnabled }
     val scrobblerPausedTill by mainPrefs.data.collectAsStateWithInitialValue { it.scrobblerPausedTill }
     val allowedPackages by mainPrefs.data.collectAsStateWithInitialValue { it.allowedPackages }
+    val excludeLiMusic by mainPrefs.data.collectAsStateWithInitialValue { it.excludeLiMusic }
+    val excludedPackages by mainPrefs.data.collectAsStateWithInitialValue { it.excludedPackages }
     val scrobbleSpotifyRemote by mainPrefs.data.collectAsStateWithInitialValue { it.scrobbleSpotifyRemote }
     val autoDetectApps by mainPrefs.data.collectAsStateWithInitialValue { it.autoDetectApps }
     val delayPercent by mainPrefs.data.collectAsStateWithInitialValue { it.delayPercentP }
@@ -562,6 +569,41 @@ fun PrefsScreen(
                     value = notiEnabled && autoDetectApps,
                     enabled = notiEnabled,
                     copyToSave = { copy(autoDetectApps = it) },
+                )
+            }
+        }
+
+        // LiMusic 自带独立上报逻辑，默认排除以避免双份重复上报；在手机、TV 与桌面端均开放该排除开关
+        filteredItem("exclude_limusic", Res.string.exclude_limusic) { title ->
+            SwitchPref(
+                text = title,
+                summary = stringResource(Res.string.exclude_limusic_desc),
+                value = excludeLiMusic,
+                copyToSave = { copy(excludeLiMusic = it) },
+            )
+        }
+
+        // 通用强制排除应用列表（优先级高于“记录来源”与自动检测），支持手动补充应用 ID
+        filteredItem("excluded_apps", Res.string.pref_excluded_apps) { title ->
+            Column(Modifier.fillMaxWidth()) {
+                AppIconsPref(
+                    packageNames = excludedPackages,
+                    title = title,
+                    emptyText = stringResource(Res.string.no_apps_excluded),
+                    onClick = {
+                        onNavigate(
+                            PanoRoute.AppList(
+                                saveType = AppListSaveType.Excluded,
+                                preSelectedPackages = excludedPackages.toList(),
+                                isSingleSelect = false,
+                            )
+                        )
+                    }
+                )
+                Text(
+                    text = "ⓘ " + stringResource(Res.string.pref_excluded_apps_summary),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(ListItemDefaults.ContentPadding)
                 )
             }
         }

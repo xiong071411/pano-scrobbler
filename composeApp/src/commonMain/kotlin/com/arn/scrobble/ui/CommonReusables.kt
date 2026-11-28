@@ -160,6 +160,7 @@ import pano_scrobbler.composeapp.generated.resources.login_submit
 import pano_scrobbler.composeapp.generated.resources.missing_local_network_permission
 import pano_scrobbler.composeapp.generated.resources.no
 import pano_scrobbler.composeapp.generated.resources.ok
+import pano_scrobbler.composeapp.generated.resources.musicmark
 import pano_scrobbler.composeapp.generated.resources.pleroma
 import pano_scrobbler.composeapp.generated.resources.pref_import
 import pano_scrobbler.composeapp.generated.resources.pref_login
@@ -1234,6 +1235,7 @@ fun accountTypeStringRes(accountType: AccountType): Pair<StringResource, StringR
         AccountType.PLEROMA -> Res.string.pleroma
         AccountType.FILE -> Res.string.scrobble_to_file
         AccountType.TEALFM -> Res.string.tealfm
+        AccountType.MUSICMARK -> Res.string.musicmark
     }
 
     val formatRes = when (accountType) {
