@@ -2,8 +2,19 @@ package com.arn.scrobble.api.musicmark
 
 import androidx.annotation.Keep
 import com.arn.scrobble.utils.PlatformStuff
-import com.arn.scrobble.utils.Stuff
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/**
+ * 专用于 MusicMark 协议序列化的 JSON 配置。
+ * 与 Stuff.myJson 字段规则保持一致（explicitNulls = false 以省略可选空字段），
+ * 同时避免在无 Android Context 的宿主单元测试中触发 Stuff 全局初始化。
+ */
+internal val musicMarkJson = Json {
+    ignoreUnknownKeys = true
+    explicitNulls = false
+    coerceInputValues = true
+}
 
 /**
  * 存储在 UserAccountSerializable.authKey 中的 MusicMark 认证与设备来源配置。
@@ -48,7 +59,7 @@ data class MusicMarkAuthConfig(
 
         /** 将认证配置序列化为 JSON 字符串写入 UserAccountSerializable.authKey。 */
         fun encode(config: MusicMarkAuthConfig): String =
-            Stuff.myJson.encodeToString(config)
+            musicMarkJson.encodeToString(config)
 
         /**
          * 从 UserAccountSerializable.authKey 解码配置。
@@ -59,7 +70,7 @@ data class MusicMarkAuthConfig(
             if (trimmed.isEmpty()) return null
 
             val parsed = if (trimmed.startsWith("{")) {
-                runCatching { Stuff.myJson.decodeFromString<MusicMarkAuthConfig>(trimmed) }.getOrNull()
+                runCatching { musicMarkJson.decodeFromString<MusicMarkAuthConfig>(trimmed) }.getOrNull()
             } else {
                 val sepIndex = trimmed.indexOf(':')
                 if (sepIndex >= 0) {

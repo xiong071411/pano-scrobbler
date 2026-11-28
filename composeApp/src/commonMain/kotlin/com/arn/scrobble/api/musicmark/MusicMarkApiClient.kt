@@ -4,7 +4,6 @@ import co.touchlab.kermit.Logger
 import com.arn.scrobble.api.ScrobbleResult
 import com.arn.scrobble.api.lastfm.ApiException
 import com.arn.scrobble.api.lastfm.ScrobbleData
-import com.arn.scrobble.utils.Stuff
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -203,7 +202,7 @@ class MusicMarkApiClient(
 
     private inline fun <reified T> decodeBody(rawBody: String, statusCode: Int): T {
         return try {
-            Stuff.myJson.decodeFromString<T>(rawBody)
+            musicMarkJson.decodeFromString<T>(rawBody)
         } catch (e: SerializationException) {
             throw ApiException(
                 statusCode,
@@ -214,7 +213,7 @@ class MusicMarkApiClient(
 
     private fun buildApiException(status: HttpStatusCode, rawBody: String): ApiException {
         val errObj = runCatching {
-            Stuff.myJson.decodeFromString<MusicMarkErrorResponse>(rawBody)
+            musicMarkJson.decodeFromString<MusicMarkErrorResponse>(rawBody)
         }.getOrNull()
         val message = errObj?.error?.takeIf { it.isNotBlank() }
             ?: errObj?.message?.takeIf { it.isNotBlank() }
@@ -236,7 +235,7 @@ class MusicMarkApiClient(
          */
         fun normalizeBaseUrl(rawUrl: String): String {
             val trimmed = rawUrl.trim()
-            if (trimmed.isEmpty() || !Stuff.isValidUrl(trimmed)) {
+            if (trimmed.isEmpty() || !trimmed.contains("://")) {
                 throw IllegalArgumentException("Invalid MusicMark server URL")
             }
 

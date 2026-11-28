@@ -7,7 +7,6 @@ import com.arn.scrobble.api.lastfm.ApiException
 import com.arn.scrobble.api.lastfm.ScrobbleData
 import com.arn.scrobble.api.lastfm.Track
 import com.arn.scrobble.api.lastfm.Artist
-import com.arn.scrobble.utils.Stuff
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
@@ -43,7 +42,7 @@ class MusicMarkTest {
         handler: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData,
     ): HttpClient = HttpClient(MockEngine { req -> handler(req) }) {
         install(ContentNegotiation) {
-            json(Stuff.myJson)
+            json(musicMarkJson)
         }
     }
 
@@ -95,6 +94,16 @@ class MusicMarkTest {
         val encoded = MusicMarkAuthConfig.encode(cfg)
         val decoded = MusicMarkAuthConfig.decode(encoded)
         assertEquals(cfg, decoded)
+
+        val fallbackDecoded = MusicMarkAuthConfig.decode("alice:pass:with:colon")
+        assertEquals(
+            MusicMarkAuthConfig(
+                username = "alice",
+                password = "pass:with:colon",
+                source = MusicMarkAuthConfig.DEFAULT_SOURCE,
+            ),
+            fallbackDecoded,
+        )
 
         val expectedHeader = "Basic " + Base64.encode("主人:密码:123".encodeToByteArray())
         assertEquals(expectedHeader, MusicMarkApiClient.basicAuthHeader("主人", "密码:123"))

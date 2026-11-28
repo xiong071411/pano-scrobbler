@@ -21,7 +21,6 @@ import com.arn.scrobble.api.lastfm.Track
 import com.arn.scrobble.api.lastfm.User
 import com.arn.scrobble.charts.ListeningActivity
 import com.arn.scrobble.charts.TimePeriod
-import com.arn.scrobble.utils.Stuff
 import com.arn.scrobble.utils.determineLocalNetworkPermissionException
 import com.arn.scrobble.utils.wrapLocalNetworkHandshakeException
 import io.ktor.client.HttpClient
@@ -60,7 +59,7 @@ internal object MusicMarkTransport {
 
         val wrapper = base.config {
             install(ContentNegotiation) {
-                json(Stuff.myJson)
+                json(musicMarkJson)
             }
         }
         try {
