@@ -31,7 +31,6 @@ internal object MusicMarkExternalId {
 
     private const val MAX_PLAYER_LENGTH = 48
     private const val HASH_HEX_LENGTH = 16
-    private const val HASH_SEPARATOR = '\u001F'
     private const val HEX_CHARS = "0123456789abcdef"
 
     /** 将 `:`、空白、路径符等不适合出现在冒号分段 ID 中的字符替换为下划线。 */
@@ -159,7 +158,7 @@ internal object MusicMarkExternalId {
     }
 
     /**
-     * 基于曲目标题、艺人、专辑（全小写去首尾空白，使用 `\u001F` 分隔防字段边界碰撞）
+     * 基于曲目标题、艺人、专辑（全小写去首尾空白，使用长度前缀 `len:text|` 严格分隔防任何字符导致的字段边界碰撞）
      * 计算 16 位小写十六进制 SHA-256 摘要前缀。
      */
     fun trackHash16(
@@ -170,7 +169,7 @@ internal object MusicMarkExternalId {
         val cleanTitle = title.trim().lowercase()
         val cleanArtist = artist?.trim()?.lowercase().orEmpty()
         val cleanAlbum = album?.trim()?.lowercase().orEmpty()
-        val canonical = "$cleanTitle$HASH_SEPARATOR$cleanArtist$HASH_SEPARATOR$cleanAlbum"
+        val canonical = "${cleanTitle.length}:$cleanTitle|${cleanArtist.length}:$cleanArtist|${cleanAlbum.length}:$cleanAlbum"
 
         val digest = MessageDigest.getInstance("SHA-256")
             .digest(canonical.toByteArray(Charsets.UTF_8))

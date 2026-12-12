@@ -6,7 +6,7 @@
    - 新增共享辅助类 [MusicMarkExternalId.kt](file:///C:/Android/pano-scrobbler/composeApp/src/commonMain/kotlin/com/arn/scrobble/api/musicmark/MusicMarkExternalId.kt)，生成格式固定为 `pano:<os>:<player>:<trackHash16>` 的曲目级稳定标识符：
      - `<os>`：基于 `PlatformStuff.isTv`、`PlatformStuff.isDesktop` 与 `System.getProperty("os.name")` 归一化为 `android`、`android_tv`、`windows`、`linux`、`macos` 或 `desktop`；并通过 `runCatching` 保护，避免无 Android Context 的宿主单元测试触发初始化异常。
      - `<player>`：内置常见中英文桌面与移动端播放器 `PLAYER_ALIASES` 轻量映射表（全小写匹配，包含 Windows EXE、UWP Store AUMID、Android 包名），将如 `QQMusic.exe` / `com.tencent.qqmusic` → `qqmusic`、`Zhengbo.2255273EDB8A_9sbccy0fnkf5r!musiver` → `musiver`、`Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic` → `zunemusic`、`com.netease.cloudmusic` / `cloudmusic.exe` → `netease` 等归一为统一短英文名；未命中映射表的播放器自动回退为全小写清洗后（剔除冒号、空白与特殊符号并限长 48 字符）的原始 `appId`，空白/缺失则记为 `unknown`。
-     - `<trackHash16>`：对去除首尾空白并转小写后的 `title`、`artist`、`album` 以 ASCII 单元分隔符 `\u001F` 拼接，计算 `SHA-256` 并取前 8 字节转 16 位小写十六进制字符串；不包含播放时间戳与时长，从而在同一平台与播放器下对同一曲目始终稳定唯一。
+     - `<trackHash16>`：对去除首尾空白并转小写后的 `title`、`artist`、`album` 采用长度前缀格式 `${len}:${text}` 严格拼接，计算 `SHA-256` 并取前 8 字节转 16 位小写十六进制字符串，数学上杜绝分隔符边界碰撞；不包含播放时间戳与时长，从而在同一平台与播放器下对同一曲目始终稳定唯一。
    - 在 [MusicMarkApiClient.kt](file:///C:/Android/pano-scrobbler/composeApp/src/commonMain/kotlin/com/arn/scrobble/api/musicmark/MusicMarkApiClient.kt) 的 `ScrobbleData.toListenRequest(source, platform)` 中接入 `MusicMarkExternalId.build(...)`，单条上报（`POST /api/listens`）与批量上报（`POST /api/listens/batch`）均自动写入 `external_id` 字段。
 
 2. **Android 持久化固定签名与 CI 自动注入**
