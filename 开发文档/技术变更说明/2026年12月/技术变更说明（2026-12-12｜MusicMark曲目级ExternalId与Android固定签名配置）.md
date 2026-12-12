@@ -66,11 +66,14 @@
 
 ### 验收用例与标准
 
-1. **自动化单元测试（云端 CI `ubuntu-24.04`）**
-   - 执行 `:composeApp:jvmTest` 与 `:composeApp:testAndroidHostTest`，纳入 `MusicMarkExternalIdTest` 与既有 `MusicMarkTest`、`AppExclusionPolicyTest`、`KeepAliveRebindPolicyTest`、`LyricsBroadcastMetadataResolverTest`、`TealTest`、`DesktopTests`（待云端 CI 运行完成后补录具体 Run ID 与结果）。
+1. **自动化单元测试与云端流水线（提交 `cb12c142`，`ubuntu-24.04`）**
+   - `CI` 工作流 Run `#48948881058`：`completed / success`；`:composeApp:jvmTest` 与 `:composeApp:testAndroidHostTest` 均通过（纳入 `MusicMarkExternalIdTest` 与既有 `MusicMarkTest`、`AppExclusionPolicyTest`、`KeepAliveRebindPolicyTest`、`LyricsBroadcastMetadataResolverTest`、`TealTest`、`DesktopTests`）。
+   - `Build binaries` 工作流 Run `#48948883235`（`run-tests=true`、`upload-release=false`）：全部 4 个作业通过——`Run unit tests`（4m20s）、`Build on ubuntu-24.04`（13m4s）、`Build on ubuntu-24.04-arm`（10m29s）、`Build on windows-2025-vs2026`（9m33s）。
+   - 另注：前置提交 `2ac3b01e` 的首轮 Run `#48948426145` 曾精确捕获 `MusicMarkExternalIdTest.kt:172` 字段边界碰撞断言（43 个 JVM 测试中 42 通过 / 1 失败），随即在 `cb12c142` 改为长度前缀拼接 `len:text|` 修复后全绿通过。
 2. **云端产物构建与签名一致性校验**
-   - 触发个人 Fork `Build binaries`（`run-tests=true`、`upload-release=false`），下载 `pano-scrobbler-android-universal.apk` 与 `pano-scrobbler-windows-x64.exe` 至 `C:\Users\熊赫\Desktop\PanoScrobbler--MusicMark构建包`。
-   - 校验 `.exe` 文件版本为 `4.50`；通过 `keytool -printcert -jarfile` 校验 APK 签名证书 SHA-256 指纹与固定密钥库指纹 `D3:FF:CB:C9:56:50:53:EC:16:A2:73:D8:78:72:D7:0E:97:7F:28:88:4F:49:3A:C4:46:64:22:BA:D5:CA:9F:F3` 完全一致。
+   - 已通过 GitHub REST API 将 `4.50` 产物下载至 `C:\Users\熊赫\Desktop\PanoScrobbler--MusicMark构建包`（均保留 `-4.50` 版本副本）：
+     - `pano-scrobbler-android-universal.apk`（Artifact ID `16606022869`）：大小 `9,431,353` 字节；因 `releaseGithub` 启用 APK Signature Scheme v2（未启用 JAR v1 `META-INF` 签名），`keytool -printcert -jarfile` 仅检查 JAR v1 并提示未签名 jar，实际直接解析 APK Signing Block v2（`APK Sig Block 42` / ID `0x7109871a`）提取 X.509 证书校验：`Subject: CN=PanoScrobbler Personal Release, O=xiong071411, C=CN`，有效期 `2026-12-12 15:41:46Z` 至 `2054-04-29 15:41:46Z`，证书 `SHA256` 指纹为 `D3:FF:CB:C9:56:50:53:EC:16:A2:73:D8:78:72:D7:0E:97:7F:28:88:4F:49:3A:C4:46:64:22:BA:D5:CA:9F:F3`，与本地持久化密钥库逐字一致。
+     - `pano-scrobbler-windows-x64.exe`（Artifact ID `16606033557`）：大小 `43,663,555` 字节；实测版本信息 `FileVersion=4.50`、`ProductVersion=4.50`。
 3. **跨端实测验收路径（交付主人本地验证）**
    - Windows 桌面端使用 `QQMusic.exe` / 音流播放曲目并等待同步后，可在 MusicMark 数据库/接口中观察到 `external_id` 形如 `pano:windows:qqmusic:<16位hex>`、`pano:windows:musiver:<16位hex>`。
    - Android 端因本次首次从临时签名切换到永久固定签名，卸载旧版 `4.49` 后安装 `4.50` APK；此后 `4.51+` 起均直接覆盖安装验证保留全部数据与权限。
