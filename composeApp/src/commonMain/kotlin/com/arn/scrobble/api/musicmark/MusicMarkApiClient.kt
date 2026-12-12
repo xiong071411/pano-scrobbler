@@ -286,10 +286,16 @@ class MusicMarkApiClient(
             return "Basic ${Base64.encode(tokenBytes)}"
         }
 
-        /** 将 Pano 的 ScrobbleData 转换为 MusicMark /api/listens 负载。 */
-        internal fun ScrobbleData.toListenRequest(source: String): MusicMarkListenRequest? {
+        /** 将 Pano 的 ScrobbleData 转换为 MusicMark /api/listens 负载，并附带曲目级稳定 external_id。 */
+        internal fun ScrobbleData.toListenRequest(
+            source: String,
+            platform: String = MusicMarkExternalId.defaultPlatform(),
+        ): MusicMarkListenRequest? {
             val cleanTitle = track.trim()
             if (cleanTitle.isEmpty()) return null
+
+            val cleanArtist = artist.trim().takeIf { it.isNotEmpty() }
+            val cleanAlbum = album?.trim()?.takeIf { it.isNotEmpty() }
 
             val startedAtSeconds = when {
                 timestamp <= 0L -> System.currentTimeMillis() / 1000L
@@ -303,11 +309,18 @@ class MusicMarkApiClient(
 
             return MusicMarkListenRequest(
                 title = cleanTitle,
-                artist = artist.trim().takeIf { it.isNotEmpty() },
-                album = album?.trim()?.takeIf { it.isNotEmpty() },
+                artist = cleanArtist,
+                album = cleanAlbum,
                 source = MusicMarkAuthConfig.normalizedSourceOrDefault(source),
                 started_at = startedAtSeconds,
                 duration_sec = durationSec,
+                external_id = MusicMarkExternalId.build(
+                    title = cleanTitle,
+                    artist = cleanArtist,
+                    album = cleanAlbum,
+                    appId = appId,
+                    platform = platform,
+                ),
             )
         }
     }

@@ -61,6 +61,7 @@ jobs:
             --tests "com.arn.scrobble.media.KeepAliveRebindPolicyTest" \
             --tests "com.arn.scrobble.pref.AppExclusionPolicyTest" \
             --tests "com.arn.scrobble.api.musicmark.MusicMarkTest" \
+            --tests "com.arn.scrobble.api.musicmark.MusicMarkExternalIdTest" \
             --tests "com.arn.scrobble.api.teal.TealTest" \
             --tests "com.arn.scrobble.DesktopTests" \
             --no-daemon
@@ -69,6 +70,7 @@ jobs:
             --tests "com.arn.scrobble.media.KeepAliveRebindPolicyTest" \
             --tests "com.arn.scrobble.pref.AppExclusionPolicyTest" \
             --tests "com.arn.scrobble.api.musicmark.MusicMarkTest" \
+            --tests "com.arn.scrobble.api.musicmark.MusicMarkExternalIdTest" \
             --tests "com.arn.scrobble.api.teal.TealTest" \
             --no-daemon
 
@@ -135,10 +137,24 @@ jobs:
         shell: bash
         env:
           ANDROID_KEYSTORE_JKS: ${{ secrets.ANDROID_KEYSTORE_JKS }}
+          ANDROID_KEYSTORE_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_STORE_PASSWORD }}
+          ANDROID_KEYSTORE_KEY_ALIAS: ${{ secrets.ANDROID_KEYSTORE_KEY_ALIAS }}
+          ANDROID_KEYSTORE_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_KEY_PASSWORD }}
           UPLOAD_RELEASE: ${{ inputs.upload-release == true }}
         run: |
           if [ -n "${ANDROID_KEYSTORE_JKS:-}" ]; then
-            printf '%s' "$ANDROID_KEYSTORE_JKS" | base64 -d > androidApp/android-keystore.jks
+            printf '%s' "$ANDROID_KEYSTORE_JKS" | tr -d '\r\n' | base64 -d > androidApp/android-keystore.jks
+            if [ -n "${ANDROID_KEYSTORE_STORE_PASSWORD:-}" ] && [ -n "${ANDROID_KEYSTORE_KEY_ALIAS:-}" ] && [ -n "${ANDROID_KEYSTORE_KEY_PASSWORD:-}" ]; then
+              grep -v '^releaseGithub\.' local.properties > local.properties.tmp || true
+              mv local.properties.tmp local.properties
+              printf 'releaseGithub.keystorePath=android-keystore.jks\n' >> local.properties
+              printf 'releaseGithub.storePassword=%s\n' "$ANDROID_KEYSTORE_STORE_PASSWORD" >> local.properties
+              printf 'releaseGithub.alias=%s\n' "$ANDROID_KEYSTORE_KEY_ALIAS" >> local.properties
+              printf 'releaseGithub.password=%s\n' "$ANDROID_KEYSTORE_KEY_PASSWORD" >> local.properties
+            elif ! grep -q '^releaseGithub\.keystorePath=' local.properties; then
+              echo "Error: ANDROID_KEYSTORE_STORE_PASSWORD/KEY_ALIAS/KEY_PASSWORD secrets or LOCAL_PROPERTIES signing entries are required." >&2
+              exit 1
+            fi
           elif [ "$UPLOAD_RELEASE" = "true" ]; then
             echo "Error: secrets.ANDROID_KEYSTORE_JKS is required when upload-release is true." >&2
             exit 1

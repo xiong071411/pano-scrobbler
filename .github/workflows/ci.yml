@@ -57,6 +57,7 @@ jobs:
             --tests "com.arn.scrobble.media.KeepAliveRebindPolicyTest" \
             --tests "com.arn.scrobble.pref.AppExclusionPolicyTest" \
             --tests "com.arn.scrobble.api.musicmark.MusicMarkTest" \
+            --tests "com.arn.scrobble.api.musicmark.MusicMarkExternalIdTest" \
             --tests "com.arn.scrobble.api.teal.TealTest" \
             --tests "com.arn.scrobble.DesktopTests" \
             --no-daemon
@@ -65,6 +66,7 @@ jobs:
             --tests "com.arn.scrobble.media.KeepAliveRebindPolicyTest" \
             --tests "com.arn.scrobble.pref.AppExclusionPolicyTest" \
             --tests "com.arn.scrobble.api.musicmark.MusicMarkTest" \
+            --tests "com.arn.scrobble.api.musicmark.MusicMarkExternalIdTest" \
             --tests "com.arn.scrobble.api.teal.TealTest" \
             --no-daemon
 
