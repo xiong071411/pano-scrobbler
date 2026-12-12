@@ -58,6 +58,7 @@ jobs:
         run: |
           ./gradlew :composeApp:jvmTest \
             --tests "com.arn.scrobble.media.LyricsBroadcastMetadataResolverTest" \
+            --tests "com.arn.scrobble.media.KeepAliveRebindPolicyTest" \
             --tests "com.arn.scrobble.pref.AppExclusionPolicyTest" \
             --tests "com.arn.scrobble.api.musicmark.MusicMarkTest" \
             --tests "com.arn.scrobble.api.teal.TealTest" \
@@ -65,6 +66,7 @@ jobs:
             --no-daemon
           ./gradlew :composeApp:testAndroidHostTest \
             --tests "com.arn.scrobble.media.LyricsBroadcastMetadataResolverTest" \
+            --tests "com.arn.scrobble.media.KeepAliveRebindPolicyTest" \
             --tests "com.arn.scrobble.pref.AppExclusionPolicyTest" \
             --tests "com.arn.scrobble.api.musicmark.MusicMarkTest" \
             --tests "com.arn.scrobble.api.teal.TealTest" \

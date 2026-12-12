@@ -21,6 +21,8 @@
     <string name="scrobbler_off">已禁用记录器</string>
     <string name="scrobbler_on">已激活记录器</string>
     <string name="pref_noti">通知</string>
+    <string name="keep_alive_accessibility_label">Pano Scrobbler 后台保活</string>
+    <string name="keep_alive_accessibility_desc">用于防止系统后台冻结并在通知监听服务断开时自动恢复重绑，不会读取任何屏幕内容或收集隐私数据。</string>
     <plurals name="num_weeks">
         <item quantity="other">%1$s 周</item>
     </plurals>

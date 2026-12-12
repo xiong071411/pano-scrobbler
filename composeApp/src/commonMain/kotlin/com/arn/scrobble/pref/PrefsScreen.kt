@@ -674,6 +674,8 @@ fun PrefsScreen(
 
         PlatformSpecificPrefs.prefPersistentNotification(::filteredItem, notiPersistent)
 
+        PlatformSpecificPrefs.prefKeepAliveAccessibility(::filteredItem)
+
         filteredHeader("delay", Res.string.pref_delay, Icons.HourglassEmpty)
 
         filteredItem("delay_percent", Res.string.pref_delay_per) { title ->

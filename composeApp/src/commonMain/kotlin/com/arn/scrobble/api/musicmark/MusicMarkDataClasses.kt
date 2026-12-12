@@ -57,9 +57,12 @@ data class MusicMarkAuthConfig(
             fallback: String = DEFAULT_SOURCE,
         ): String = rawSource?.trim()?.takeIf { it.isNotEmpty() } ?: fallback
 
-        /** 将认证配置序列化为 JSON 字符串写入 UserAccountSerializable.authKey。 */
+        /**
+         * 将认证配置序列化为 JSON 字符串写入 UserAccountSerializable.authKey。
+         * 显式传入编译期生成的序列化器，避免桌面端 GraalVM Native Image 反射查找失败。
+         */
         fun encode(config: MusicMarkAuthConfig): String =
-            musicMarkJson.encodeToString(config)
+            musicMarkJson.encodeToString(serializer(), config)
 
         /**
          * 从 UserAccountSerializable.authKey 解码配置。
@@ -70,7 +73,9 @@ data class MusicMarkAuthConfig(
             if (trimmed.isEmpty()) return null
 
             val parsed = if (trimmed.startsWith("{")) {
-                runCatching { musicMarkJson.decodeFromString<MusicMarkAuthConfig>(trimmed) }.getOrNull()
+                runCatching {
+                    musicMarkJson.decodeFromString(serializer(), trimmed)
+                }.getOrNull()
             } else {
                 val sepIndex = trimmed.indexOf(':')
                 if (sepIndex >= 0) {

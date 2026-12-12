@@ -7,6 +7,8 @@ expect object PlatformSpecificPrefs {
 
     fun prefPersistentNotification(filteredItem: FilteredItem, notiPersistent: Boolean)
 
+    fun prefKeepAliveAccessibility(filteredItem: FilteredItem)
+
     fun onPrefScrobblerToggled(scrobblerEnabled: Boolean)
 
     fun prefQuickSettings(filteredItem: FilteredItem, scrobblerEnabled: Boolean)

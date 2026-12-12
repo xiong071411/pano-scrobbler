@@ -1,9 +1,11 @@
 package com.arn.scrobble.utils
 
+import android.app.Activity
 import android.app.ActivityManager
 import android.app.Application
 import android.app.ApplicationExitInfo
 import android.app.PendingIntent
+import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.ContentResolver
 import android.content.Context
@@ -13,6 +15,7 @@ import android.media.MediaMetadata
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
+import android.provider.Settings
 import android.view.View
 import android.view.ViewTreeObserver
 import android.widget.Toast
@@ -24,6 +27,8 @@ import androidx.datastore.core.DataStoreFactory
 import co.touchlab.kermit.Logger
 import com.arn.scrobble.BuildKonfig
 import com.arn.scrobble.automation.Automation
+import com.arn.scrobble.media.KeepAliveAccessibilityService
+import com.arn.scrobble.media.KeepAliveRebindPolicy
 import com.arn.scrobble.pref.WidgetPrefs
 import com.arn.scrobble.pref.WidgetPrefsSerializer
 import java.io.File
@@ -186,6 +191,58 @@ object AndroidStuff {
         return applicationContext.getSystemService(PowerManager::class.java)
             ?.isIgnoringBatteryOptimizations(applicationContext.packageName)
             ?: false
+    }
+
+    /**
+     * 判断无障碍后台保活服务是否已在系统无障碍设置中启用。
+     * 同时核验全局无障碍总开关与已启用服务列表，兼容不同系统格式的组件名称。
+     */
+    fun isKeepAliveAccessibilityEnabled(context: Context = applicationContext): Boolean {
+        return try {
+            val cr = context.contentResolver
+            val accessibilityEnabled =
+                Settings.Secure.getInt(cr, Settings.Secure.ACCESSIBILITY_ENABLED, 0) == 1
+            if (!accessibilityEnabled) return false
+
+            val enabledServices = Settings.Secure.getString(
+                cr,
+                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+            )
+            KeepAliveRebindPolicy.isAccessibilityServiceEnabled(
+                enabledServicesRaw = enabledServices,
+                packageName = context.packageName,
+                serviceClassName = KeepAliveAccessibilityService::class.java.name,
+            )
+        } catch (e: Exception) {
+            Logger.w(e) { "Failed to check keep-alive accessibility status" }
+            false
+        }
+    }
+
+    /**
+     * 跳转系统无障碍设置页供用户启用保活服务；若个别精简 ROM 无该页面则降级打开系统设置首页。
+     */
+    fun openAccessibilitySettings(context: Context) {
+        val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
+            if (context !is Activity) {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        }
+        try {
+            context.startActivity(intent)
+        } catch (e: ActivityNotFoundException) {
+            Logger.w(e) { "Accessibility settings not found, falling back to system settings" }
+            val fallbackIntent = Intent(Settings.ACTION_SETTINGS).apply {
+                if (context !is Activity) {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            }
+            try {
+                context.startActivity(fallbackIntent)
+            } catch (fallbackEx: Exception) {
+                Logger.w(fallbackEx) { "Failed to open fallback system settings" }
+            }
+        }
     }
 
     fun getStartupMgrIntents(pkg: String): List<Intent> {

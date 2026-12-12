@@ -33,6 +33,7 @@ actual val VariantStuff = object : VariantStuffInterface {
         setLastCheckTime = { }
     )
 
+    // 指向个人 Fork 仓库的发布检查地址，防止桌面端自动更新误下载原作者上游原版安装包覆盖 MusicMark 等定制功能
     override val githubApiUrl: String =
-        "https://api.github.com/repos/kawaiiDango/pano-scrobbler/releases/latest"
+        "https://api.github.com/repos/xiong071411/pano-scrobbler/releases/latest"
 }

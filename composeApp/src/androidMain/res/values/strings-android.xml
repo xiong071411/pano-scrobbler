@@ -21,6 +21,8 @@
     <string name="scrobbler_off">Scrobbler disabled</string>
     <string name="scrobbler_on">Scrobbler active</string>
     <string name="pref_noti">Notifications</string>
+    <string name="keep_alive_accessibility_label">Pano Scrobbler Background Keep-Alive</string>
+    <string name="keep_alive_accessibility_desc">Keeps Pano Scrobbler alive in background and automatically rebinds the notification listener if disconnected by the system. Does not read any screen content or collect personal data.</string>
     <plurals name="num_weeks">
         <item quantity="one">%1$s week</item>
         <item quantity="other">%1$s weeks</item>

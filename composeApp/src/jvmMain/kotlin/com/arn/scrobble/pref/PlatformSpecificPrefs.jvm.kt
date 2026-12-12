@@ -36,6 +36,10 @@ actual object PlatformSpecificPrefs {
     actual fun prefPersistentNotification(filteredItem: FilteredItem, notiPersistent: Boolean) {
     }
 
+    actual fun prefKeepAliveAccessibility(filteredItem: FilteredItem) {
+        // 桌面端不需要 Android 无障碍后台保活
+    }
+
     actual fun prefAutostart(filteredItem: FilteredItem) {
         // only implemented for Linux
         if (DesktopStuff.IS_LINUX) {

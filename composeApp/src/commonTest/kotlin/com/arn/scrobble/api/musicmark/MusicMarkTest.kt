@@ -11,7 +11,6 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
-import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
 import io.ktor.http.ContentType
@@ -19,7 +18,6 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
-import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -38,13 +36,13 @@ import kotlin.test.assertTrue
  */
 class MusicMarkTest {
 
+    /**
+     * 刻意不安装 Ktor ContentNegotiation，验证 MusicMarkApiClient 仅依赖编译期静态序列化即可完成请求体编码与响应体解码，
+     * 防止桌面端 GraalVM Native Image 因缺失运行时反射元数据报 Serializer not found。
+     */
     private fun jsonClient(
         handler: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData,
-    ): HttpClient = HttpClient(MockEngine { req -> handler(req) }) {
-        install(ContentNegotiation) {
-            json(musicMarkJson)
-        }
-    }
+    ): HttpClient = HttpClient(MockEngine { req -> handler(req) })
 
     private fun jsonHeaders() = headersOf(
         HttpHeaders.ContentType,
@@ -151,7 +149,9 @@ class MusicMarkTest {
         val capturedBodies = mutableListOf<String>()
         val http = jsonClient { req ->
             assertEquals("/api/listens", req.url.encodedPath)
-            capturedBodies += (req.body as TextContent).text
+            val bodyContent = req.body as TextContent
+            assertTrue(bodyContent.contentType.match(ContentType.Application.Json))
+            capturedBodies += bodyContent.text
             respond(
                 content = """{"ok":true,"id":42,"duplicate":false,"deleted":false}""",
                 status = HttpStatusCode.OK,
@@ -208,7 +208,9 @@ class MusicMarkTest {
         val batchSizes = mutableListOf<Int>()
         val http = jsonClient { req ->
             assertEquals("/api/listens/batch", req.url.encodedPath)
-            val payload = Json.parseToJsonElement((req.body as TextContent).text).jsonObject
+            val bodyContent = req.body as TextContent
+            assertTrue(bodyContent.contentType.match(ContentType.Application.Json))
+            val payload = Json.parseToJsonElement(bodyContent.text).jsonObject
             val items = payload["items"]!!.jsonArray
             batchSizes += items.size
             val resultsJson = items.indices.joinToString(",") { idx ->

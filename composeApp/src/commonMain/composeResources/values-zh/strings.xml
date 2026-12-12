@@ -433,4 +433,9 @@
     <string name="musicmark_source_label">来源 / 设备名称</string>
     <string name="musicmark_source_hint">用于在 MusicMark 统计中区分设备来源，例如 pano-android</string>
     <string name="musicmark_insecure_tls">信任自签名证书 (HTTPS)</string>
+    <string name="pref_keep_alive_accessibility">无障碍保活</string>
+    <string name="pref_keep_alive_accessibility_desc">防止系统后台冻结并在监听服务断开时自动恢复，不会读取任何屏幕内容</string>
+    <string name="keep_alive_accessibility_enabled">已开启</string>
+    <string name="keep_alive_accessibility_disabled">未开启</string>
+    <string name="keep_alive_accessibility_toast" formatted="true">请在无障碍设置中找到“%1$s”并开启</string>
 </resources>

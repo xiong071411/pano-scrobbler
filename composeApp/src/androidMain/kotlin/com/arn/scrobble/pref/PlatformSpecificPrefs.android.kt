@@ -10,12 +10,18 @@ import android.graphics.drawable.Icon
 import android.os.Build
 import android.provider.Settings
 import androidx.annotation.RequiresApi
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.arn.scrobble.MasterSwitchQS
 import com.arn.scrobble.R
 import com.arn.scrobble.ui.PanoSnackbarVisuals
 import com.arn.scrobble.utils.AndroidStuff
+import com.arn.scrobble.utils.AndroidStuff.toast
 import com.arn.scrobble.utils.PlatformStuff
 import com.arn.scrobble.utils.Stuff
 import com.arn.scrobble.widget.ChartsWidgetConfigActivity
@@ -26,8 +32,13 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import pano_scrobbler.composeapp.generated.resources.Res
+import pano_scrobbler.composeapp.generated.resources.keep_alive_accessibility_disabled
+import pano_scrobbler.composeapp.generated.resources.keep_alive_accessibility_enabled
+import pano_scrobbler.composeapp.generated.resources.keep_alive_accessibility_toast
 import pano_scrobbler.composeapp.generated.resources.persistent_noti_fgs
 import pano_scrobbler.composeapp.generated.resources.persistent_noti_hide
+import pano_scrobbler.composeapp.generated.resources.pref_keep_alive_accessibility
+import pano_scrobbler.composeapp.generated.resources.pref_keep_alive_accessibility_desc
 import pano_scrobbler.composeapp.generated.resources.pref_master_qs_add
 import pano_scrobbler.composeapp.generated.resources.pref_master_qs_already_addded
 import pano_scrobbler.composeapp.generated.resources.pref_noti
@@ -143,6 +154,49 @@ actual object PlatformSpecificPrefs {
                     value = notiPersistent,
                     copyToSave = {
                         copy(notiPersistent = it)
+                    }
+                )
+            }
+        }
+    }
+
+    actual fun prefKeepAliveAccessibility(filteredItem: FilteredItem) {
+        if (!PlatformStuff.isTv) {
+            filteredItem(
+                "keep_alive_accessibility",
+                Res.string.pref_keep_alive_accessibility,
+                null
+            ) { title ->
+                val context = LocalContext.current
+                val scope = rememberCoroutineScope()
+                var isEnabled by remember {
+                    mutableStateOf(AndroidStuff.isKeepAliveAccessibilityEnabled(context))
+                }
+
+                // 用户从系统无障碍设置页切回设置页面时立即刷新状态显示
+                LifecycleResumeEffect(Unit) {
+                    isEnabled = AndroidStuff.isKeepAliveAccessibilityEnabled(context)
+                    onPauseOrDispose { }
+                }
+
+                val statusText = stringResource(
+                    if (isEnabled) Res.string.keep_alive_accessibility_enabled
+                    else Res.string.keep_alive_accessibility_disabled
+                )
+                val descText = stringResource(Res.string.pref_keep_alive_accessibility_desc)
+
+                TextPref(
+                    text = title,
+                    summary = "$statusText • $descText",
+                    onClick = {
+                        scope.launch {
+                            val serviceLabel =
+                                context.getString(R.string.keep_alive_accessibility_label)
+                            context.toast(
+                                getString(Res.string.keep_alive_accessibility_toast, serviceLabel)
+                            )
+                        }
+                        AndroidStuff.openAccessibilitySettings(context)
                     }
                 )
             }

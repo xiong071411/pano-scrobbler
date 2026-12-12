@@ -23,9 +23,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.arn.scrobble.BuildKonfig
+import com.arn.scrobble.R
 import com.arn.scrobble.main.ScrobblerState
 import com.arn.scrobble.navigation.PanoRoute
+import com.arn.scrobble.utils.AndroidStuff
 import com.arn.scrobble.utils.AndroidStuff.toast
 import com.arn.scrobble.utils.PlatformStuff
 import com.arn.scrobble.utils.Stuff
@@ -41,11 +44,13 @@ import pano_scrobbler.composeapp.generated.resources.fix_it_battery_title
 import pano_scrobbler.composeapp.generated.resources.fix_it_energy_title
 import pano_scrobbler.composeapp.generated.resources.fix_it_startup_title
 import pano_scrobbler.composeapp.generated.resources.fix_it_title
+import pano_scrobbler.composeapp.generated.resources.keep_alive_accessibility_toast
 import pano_scrobbler.composeapp.generated.resources.kill_reason
 import pano_scrobbler.composeapp.generated.resources.not_found
 import pano_scrobbler.composeapp.generated.resources.persistent_noti_desc
 import pano_scrobbler.composeapp.generated.resources.persistent_noti_fgs
 import pano_scrobbler.composeapp.generated.resources.persistent_noti_oems
+import pano_scrobbler.composeapp.generated.resources.pref_keep_alive_accessibility
 import pano_scrobbler.composeapp.generated.resources.special_app_access
 
 
@@ -60,6 +65,19 @@ fun FixItDialog(
     val showDkmaLayout = remember { !PlatformStuff.isTv }
     val canEnablePersistentNoti by PlatformStuff.mainPrefs.data.collectAsStateWithInitialValue {
         !it.notiPersistent
+    }
+    var isKeepAliveAccessibilityEnabled by remember {
+        mutableStateOf(
+            if (PlatformStuff.isTv) true else AndroidStuff.isKeepAliveAccessibilityEnabled(context)
+        )
+    }
+
+    LifecycleResumeEffect(Unit) {
+        if (!PlatformStuff.isTv) {
+            isKeepAliveAccessibilityEnabled =
+                AndroidStuff.isKeepAliveAccessibilityEnabled(context)
+        }
+        onPauseOrDispose { }
     }
 
     var exitReasonText by remember { mutableStateOf(killedReason?.formatted()) }
@@ -111,6 +129,37 @@ fun FixItDialog(
                     modifier = Modifier.padding(start = 8.dp)
                 ) {
                     Text(text = stringResource(Res.string.appwidget_show))
+                }
+            }
+        }
+
+        if (!PlatformStuff.isTv && !isKeepAliveAccessibilityEnabled) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp)
+            ) {
+                Text(
+                    text = stringResource(Res.string.pref_keep_alive_accessibility),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedButton(
+                    shapes = ButtonDefaults.shapes(),
+                    onClick = {
+                        scope.launch {
+                            val serviceLabel =
+                                context.getString(R.string.keep_alive_accessibility_label)
+                            context.toast(
+                                getString(Res.string.keep_alive_accessibility_toast, serviceLabel)
+                            )
+                        }
+                        AndroidStuff.openAccessibilitySettings(context)
+                    },
+                    modifier = Modifier.padding(start = 8.dp)
+                ) {
+                    Text(text = stringResource(Res.string.fix_it_action))
                 }
             }
         }

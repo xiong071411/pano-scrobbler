@@ -1,6 +1,5 @@
 package com.arn.scrobble.api.musicmark
 
-import co.touchlab.kermit.Logger
 import com.arn.scrobble.api.AccountType
 import com.arn.scrobble.api.DrawerData
 import com.arn.scrobble.api.Requesters
@@ -24,60 +23,21 @@ import com.arn.scrobble.charts.TimePeriod
 import com.arn.scrobble.utils.determineLocalNetworkPermissionException
 import com.arn.scrobble.utils.wrapLocalNetworkHandshakeException
 import io.ktor.client.HttpClient
-import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
-import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 /**
- * 轻量复用 Requesters 基础 OkHttp 引擎的 MusicMark HTTP 客户端缓存。
+ * 复用 Requesters 基础 OkHttp 引擎的 MusicMark HTTP 客户端提供器。
  *
- * 与 TealTransport 一致，不关闭底层公共 engine，仅在代理或配置导致 Requesters
- * 重建实例时替换并释放薄包装 HttpClient，控制 Android 后台与桌面 Native Image 内存开销。
+ * 由于 MusicMarkApiClient 已全面采用编译期静态 JSON 字符串收发（零反射），
+ * 无需为 HttpClient 额外安装 ContentNegotiation 包装实例，直接复用基础客户端即可控制内存与 Native Image 开销。
  */
 internal object MusicMarkTransport {
-    private class CachedSlot(
-        val baseClient: HttpClient,
-        val wrapperClient: HttpClient,
-    )
-
-    private val lock = Mutex()
-    private var normalSlot: CachedSlot? = null
-    private var trustAllSlot: CachedSlot? = null
-
-    suspend fun withClient(tlsTrustAll: Boolean): HttpClient = lock.withLock {
-        val base = if (tlsTrustAll) {
+    fun withClient(tlsTrustAll: Boolean): HttpClient =
+        if (tlsTrustAll) {
             Requesters.baseKtorTrustAllClient
         } else {
             Requesters.baseKtorClient
         }
-        val currentSlot = if (tlsTrustAll) trustAllSlot else normalSlot
-        if (currentSlot != null && currentSlot.baseClient === base) {
-            return@withLock currentSlot.wrapperClient
-        }
-
-        val wrapper = base.config {
-            install(ContentNegotiation) {
-                json(musicMarkJson)
-            }
-        }
-        try {
-            currentSlot?.wrapperClient?.close()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (t: Throwable) {
-            Logger.w(t) { "Failed to close stale MusicMark wrapper HttpClient" }
-        }
-
-        val nextSlot = CachedSlot(base, wrapper)
-        if (tlsTrustAll) {
-            trustAllSlot = nextSlot
-        } else {
-            normalSlot = nextSlot
-        }
-        wrapper
-    }
 }
 
 /**

@@ -76,6 +76,7 @@ class NLService : NotificationListenerService() {
 
                 val scrobblerEnabled = mainPrefs.data.map { it.scrobblerEnabled }.first()
                 if (!scrobblerEnabled) {
+                    isListenerConnected = false
                     try {
                         requestUnbind()
                     } catch (e: Exception) {
@@ -87,6 +88,8 @@ class NLService : NotificationListenerService() {
                 if (inited)
                     init()
             }
+        } else if (sessListener != null) {
+            isListenerConnected = true
         }
     }
 
@@ -176,11 +179,19 @@ class NLService : NotificationListenerService() {
         }
 
         DiscordRpc.start()
+        isListenerConnected = true
 
         Logger.i { "init" }
     }
 
+    override fun onListenerDisconnected() {
+        isListenerConnected = false
+        Logger.i { "onListenerDisconnected" }
+        super.onListenerDisconnected()
+    }
+
     private fun destroy() {
+        isListenerConnected = false
         inited = false
 
         Logger.i { "destroy" }
@@ -394,5 +405,13 @@ class NLService : NotificationListenerService() {
 
     companion object {
         private const val TAG_NOTI = "noti"
+
+        /**
+         * 同进程（:bgScrobbler）内存态连接标志。
+         * 供同进程的 [KeepAliveAccessibilityService] 在无障碍事件热路径做 O(1) 无阻塞在线判定。
+         */
+        @Volatile
+        var isListenerConnected: Boolean = false
+            private set
     }
 }

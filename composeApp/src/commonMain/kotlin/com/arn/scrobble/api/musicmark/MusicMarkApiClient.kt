@@ -5,6 +5,7 @@ import com.arn.scrobble.api.ScrobbleResult
 import com.arn.scrobble.api.lastfm.ApiException
 import com.arn.scrobble.api.lastfm.ScrobbleData
 import io.ktor.client.HttpClient
+import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
@@ -18,6 +19,8 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.URLBuilder
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
+import kotlinx.serialization.DeserializationStrategy
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import kotlin.io.encoding.Base64
 
@@ -30,6 +33,9 @@ import kotlin.io.encoding.Base64
  * - 单条上报：POST /api/listens
  * - 批量补报：POST /api/listens/batch（每批上限 50 条，若服务端返回 404/405 自动降级为单条上报）
  * - 历史查询：GET /api/listens?page=...&limit=...
+ *
+ * 注意：为兼容桌面端 GraalVM Native Image（`--exact-reachability-metadata`），
+ * 所有请求体与响应体均使用显式静态 `KSerializer`，不依赖 Ktor `ContentNegotiation` 反射序列化。
  */
 class MusicMarkApiClient(
     baseUrl: String,
@@ -49,7 +55,7 @@ class MusicMarkApiClient(
         if (!response.status.isSuccess()) {
             throw buildApiException(response.status, rawBody)
         }
-        val parsed = decodeBody<MusicMarkPingResponse>(rawBody, response.status.value)
+        val parsed = decodeBody(rawBody, response.status.value, MusicMarkPingResponse.serializer())
         if (!parsed.ok || parsed.user == null) {
             throw ApiException(
                 response.status.value,
@@ -105,8 +111,10 @@ class MusicMarkApiClient(
             if (!batchUnsupported) {
                 val response = client.post("$normalizedBaseUrl/api/listens/batch") {
                     header(HttpHeaders.Authorization, authHeaderValue)
-                    contentType(ContentType.Application.Json)
-                    setBody(MusicMarkBatchRequest(chunk))
+                    setStaticJsonBody(
+                        MusicMarkBatchRequest.serializer(),
+                        MusicMarkBatchRequest(chunk),
+                    )
                 }
                 val rawBody = response.safeBodyText()
                 if (response.status == HttpStatusCode.NotFound ||
@@ -117,7 +125,7 @@ class MusicMarkApiClient(
                 } else if (!response.status.isSuccess()) {
                     throw buildApiException(response.status, rawBody)
                 } else {
-                    val parsed = decodeBody<MusicMarkBatchResponse>(rawBody, response.status.value)
+                    val parsed = decodeBody(rawBody, response.status.value, MusicMarkBatchResponse.serializer())
                     if (!parsed.ok) {
                         throw ApiException(
                             response.status.value,
@@ -166,7 +174,7 @@ class MusicMarkApiClient(
         if (!response.status.isSuccess()) {
             throw buildApiException(response.status, rawBody)
         }
-        val parsed = decodeBody<MusicMarkListensResponse>(rawBody, response.status.value)
+        val parsed = decodeBody(rawBody, response.status.value, MusicMarkListensResponse.serializer())
         if (!parsed.ok) {
             throw ApiException(
                 response.status.value,
@@ -180,14 +188,13 @@ class MusicMarkApiClient(
         val client = clientProvider()
         val response = client.post("$normalizedBaseUrl/api/listens") {
             header(HttpHeaders.Authorization, authHeaderValue)
-            contentType(ContentType.Application.Json)
-            setBody(request)
+            setStaticJsonBody(MusicMarkListenRequest.serializer(), request)
         }
         val rawBody = response.safeBodyText()
         if (!response.status.isSuccess()) {
             throw buildApiException(response.status, rawBody)
         }
-        val parsed = decodeBody<MusicMarkSingleListenResponse>(rawBody, response.status.value)
+        val parsed = decodeBody(rawBody, response.status.value, MusicMarkSingleListenResponse.serializer())
         if (!parsed.ok) {
             throw ApiException(
                 response.status.value,
@@ -197,12 +204,28 @@ class MusicMarkApiClient(
         return parsed
     }
 
+    /**
+     * 静态编译期序列化请求体并设置 `application/json`。
+     * 直接传递 JSON 字符串而非对象实例，确保不走 Ktor ContentNegotiation 反射序列化。
+     */
+    private fun <T> HttpRequestBuilder.setStaticJsonBody(
+        serializer: KSerializer<T>,
+        payload: T,
+    ) {
+        contentType(ContentType.Application.Json)
+        setBody(musicMarkJson.encodeToString(serializer, payload))
+    }
+
     private suspend fun HttpResponse.safeBodyText(): String =
         runCatching { bodyAsText() }.getOrElse { "" }
 
-    private inline fun <reified T> decodeBody(rawBody: String, statusCode: Int): T {
+    private fun <T> decodeBody(
+        rawBody: String,
+        statusCode: Int,
+        deserializer: DeserializationStrategy<T>,
+    ): T {
         return try {
-            musicMarkJson.decodeFromString<T>(rawBody)
+            musicMarkJson.decodeFromString(deserializer, rawBody)
         } catch (e: SerializationException) {
             throw ApiException(
                 statusCode,
@@ -213,7 +236,7 @@ class MusicMarkApiClient(
 
     private fun buildApiException(status: HttpStatusCode, rawBody: String): ApiException {
         val errObj = runCatching {
-            musicMarkJson.decodeFromString<MusicMarkErrorResponse>(rawBody)
+            musicMarkJson.decodeFromString(MusicMarkErrorResponse.serializer(), rawBody)
         }.getOrNull()
         val message = errObj?.error?.takeIf { it.isNotBlank() }
             ?: errObj?.message?.takeIf { it.isNotBlank() }

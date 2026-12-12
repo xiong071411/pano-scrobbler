@@ -461,5 +461,10 @@ Your purchases are managed by Google Play. They are linked with a Google Play ac
     <string name="musicmark_source_label">Source / Device name</string>
     <string name="musicmark_source_hint">Identifies this device in MusicMark stats, e.g. pano-android</string>
     <string name="musicmark_insecure_tls">Trust self-signed certificates (HTTPS)</string>
+    <string name="pref_keep_alive_accessibility">Keep alive via Accessibility</string>
+    <string name="pref_keep_alive_accessibility_desc">Prevents system background freeze and auto-rebinds the notification listener if disconnected. Does not read screen content.</string>
+    <string name="keep_alive_accessibility_enabled">Enabled</string>
+    <string name="keep_alive_accessibility_disabled">Not enabled</string>
+    <string name="keep_alive_accessibility_toast" formatted="true">Find &quot;%1$s&quot; in Accessibility settings and enable it</string>
 
 </resources>
