@@ -86,8 +86,18 @@
 
 ### 验收用例与标准
 
-1. **云端自动化单测（待 CI 完成后补充实测结果）**：
-   - `:composeApp:jvmTest` 与 `:composeApp:testAndroidHostTest` 执行 `MusicMarkTest`、`KeepAliveRebindPolicyTest`、`LyricsBroadcastMetadataResolverTest`、`AppExclusionPolicyTest`、`TealTest`、`DesktopTests`（因主人要求不在本地编译构建，全部由 GitHub Actions 云端执行并产出完整构建包）。
+1. **云端自动化单测与全平台打包实测通过**：
+   - 遵循不在本地构建要求，全部编译、单元测试与多端二进制打包均在个人 Fork（`xiong071411/pano-scrobbler`）GitHub Actions 云端执行验证：
+   - **`CI` 自动单测实测通过**（[`CI` Run #48943305547](https://github.com/xiong071411/pano-scrobbler/actions/runs/48943305547)，提交 `ad8c5ddd`，耗时 `6m11s`）：`:composeApp:jvmTest` 与 `:composeApp:testAndroidHostTest` 下 `MusicMarkTest`、`KeepAliveRebindPolicyTest`、`LyricsBroadcastMetadataResolverTest`、`AppExclusionPolicyTest`、`TealTest`、`DesktopTests` 全部通过。
+   - **`Build binaries` 全平台打包实测通过**（[`Build binaries` Run #48943317542](https://github.com/xiong071411/pano-scrobbler/actions/runs/48943317542)，`workflow_dispatch`，`run-tests=true`、`upload-release=false`）：
+     - 首轮 `Build on ubuntu-24.04` 遇 Gradle Plugin Portal 偶发拉取 `org.gradle.toolchains.foojay-resolver-convention:1.0.0` 失败；经 `--failed` 重试后全部 Job 通过：
+       - `Run unit tests`：`5m19s`（`success`）
+       - `Build on ubuntu-24.04`：`17m01s`（`success`，含 `androidApp:assembleReleaseGithub` 与 Linux x64 Native Image）
+       - `Build on windows-2025-vs2026`：`12m23s`（`success`，含 GraalVM Native Image 与 Inno Setup 安装包）
+       - `Build on ubuntu-24.04-arm`：`10m25s`（`success`，Linux arm64 包）
+   - **已拉取到本地桌面目录的安装包产物**（目录：`C:\Users\熊赫\Desktop\PanoScrobbler--MusicMark构建包`）：
+     - Android 安装包：`pano-scrobbler-android-universal.apk` / `pano-scrobbler-android-universal-4.49.apk`（`9,431,353` 字节，artifact ID `16603358372`）
+     - Windows 安装包：`pano-scrobbler-windows-x64.exe` / `pano-scrobbler-windows-x64-4.49.exe`（`43,645,643` 字节，artifact ID `16603998411`，实测 `FileVersion = 4.49`）
 2. **桌面端手动验收路径（Windows 安装包）**：
    - 安装云端构建出的 Windows `4.49` 安装包并运行（注意先清理旧版缓存或覆盖安装）；
    - 若电脑端与手机/手表希望写入同一 MusicMark 用户，确认登录账号一致；
